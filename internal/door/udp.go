@@ -78,7 +78,7 @@ func (r *udpRelay) session(client net.Addr) *net.UDPConn {
 	if target == "" || len(r.sessions) >= maxUDPSessions {
 		return nil
 	}
-	conn, err := net.Dial("udp", target)
+	conn, err := dialVersion(target)
 	if err != nil {
 		return nil
 	}

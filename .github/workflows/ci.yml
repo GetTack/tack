@@ -24,6 +24,37 @@ jobs:
       # Les scénarios d'acceptation (§13) sont des tests Go : vrais scripts
       # shell, vrai Git, faux docker, signaux réels sur le binaire.
       - run: go test -race -count=1 ./...
+      # Vrai PowerShell 5.1 ; seul le téléchargement est remplacé, par une
+      # archive de ce commit.
+      - name: install.ps1 installe, met à jour et refuse une archive modifiée
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $release = Join-Path $env:RUNNER_TEMP 'release'
+          New-Item -ItemType Directory $release | Out-Null
+          go build -o "$release\tack.exe" ./cmd/tack
+          $archive = "$release\tack_windows_amd64.tar.gz"
+          & "$env:SystemRoot\System32\tar.exe" -czf $archive -C $release tack.exe
+          $sum = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLower()
+          Set-Content "$release\SHA256SUMS" "$sum  tack_windows_amd64.tar.gz"
+          Set-Content "$release\SHA256SUMS.minisig" 'unused: minisign is not installed'
+          function Invoke-WebRequest([switch]$UseBasicParsing, [string]$Uri, [string]$OutFile) {
+            Copy-Item (Join-Path $release ($Uri -split '/')[-1]) $OutFile
+          }
+          $directory = "$env:LOCALAPPDATA\Programs\tack"
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          if (-not (Test-Path "$directory\tack.exe.old")) { throw 'the second run did not update' }
+          $entries = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          if (@($entries -eq $directory).Count -ne 1) { throw "PATH: $entries" }
+
+          Add-Content $archive 'modified'
+          $refused = $false
+          try { Get-Content -Raw install.ps1 | Invoke-Expression } catch { $refused = "$_" -match 'wrong SHA-256' }
+          if (-not $refused) { throw 'modified archive accepted' }
+
+          & "$directory\tack.exe" uninstall
+          if ($LASTEXITCODE -ne 0 -or (Test-Path "$directory\tack.exe")) { throw 'uninstall failed' }
 
   lint:
     runs-on: ubuntu-24.04
