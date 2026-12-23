@@ -15,8 +15,8 @@ jobs:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - run: go vet ./...
@@ -27,12 +27,18 @@ jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: golangci/golangci-lint-action@v8
+      - uses: golangci/golangci-lint-action@v10
         with:
           version: v2.15
       - run: test -z "$(gofmt -l .)"
       - run: shellcheck -s sh install.sh
+      # La dernière ligne lance l'installation : sans elle, le script ne fait
+      # que définir ses fonctions.
+      - name: install.sh se termine sans terminal
+        run: |
+          sed '$d' install.sh > "$RUNNER_TEMP/fonctions.sh"
+          setsid -w sh -c '. "$RUNNER_TEMP/fonctions.sh"; SUDO=sudo; offer_group'

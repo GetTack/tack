@@ -21,7 +21,7 @@ set -eu
 REPO="gettack/tack"
 BIN="/usr/local/bin/tack"
 # Clé publique minisign des versions publiées (voir RELEASING.md).
-MINISIGN_PUBKEY=""
+MINISIGN_PUBKEY="RWQ2x6DLm0vW6V/SOdFXOrSk+cgV5ZWn29xQtwWEjRyLfxybgveMHU1U"
 
 say() { printf '%s\n' "$*"; }
 warn() { printf '⚠ %s\n' "$*" >&2; }
@@ -124,7 +124,8 @@ offer_group() {
 		return 0
 	fi
 	command="sudo usermod -aG tack $user"
-	if [ -r /dev/tty ] && [ -w /dev/tty ]; then
+	# /dev/tty existe même sans terminal (CI, SSH) : seule son ouverture le dit.
+	if (: </dev/tty >/dev/tty) 2>/dev/null; then
 		printf 'Ajouter %s au groupe tack (nécessaire pour déployer sans root) ? [o/N] ' "$user" >/dev/tty
 		read -r answer </dev/tty || answer=""
 		case "$answer" in

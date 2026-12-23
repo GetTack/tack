@@ -53,10 +53,10 @@ Il vérifie la somme SHA-256 de l'archive. Si `minisign` est installé, il véri
 Pour ne pas faire confiance au serveur de téléchargement :
 
 ```sh
-# 1. Lire le script et vérifier sa signature (clé publique : voir RELEASING.md)
+# 1. Lire le script et vérifier sa signature
 curl -fsSLO https://tack.naosis.me/install.sh
 curl -fsSLO https://tack.naosis.me/install.sh.minisig
-minisign -Vm install.sh -P <clé publique>
+minisign -Vm install.sh -P RWQ2x6DLm0vW6V/SOdFXOrSk+cgV5ZWn29xQtwWEjRyLfxybgveMHU1U
 less install.sh
 sh install.sh
 
@@ -64,7 +64,7 @@ sh install.sh
 curl -fsSLO https://github.com/gettack/tack/releases/latest/download/tack_linux_amd64.tar.gz
 curl -fsSLO https://github.com/gettack/tack/releases/latest/download/SHA256SUMS
 curl -fsSLO https://github.com/gettack/tack/releases/latest/download/SHA256SUMS.minisig
-minisign -Vm SHA256SUMS -P <clé publique>
+minisign -Vm SHA256SUMS -P RWQ2x6DLm0vW6V/SOdFXOrSk+cgV5ZWn29xQtwWEjRyLfxybgveMHU1U
 sha256sum -c --ignore-missing SHA256SUMS
 tar -xzf tack_linux_amd64.tar.gz tack
 sudo install -m 0755 -o root -g root tack /usr/local/bin/tack
