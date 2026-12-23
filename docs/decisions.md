@@ -132,6 +132,12 @@ This document lists the points where the implementation clarifies or changes the
 81. **It may save a file with problems**, and says so: a draft is useful, and `tack deploy` refuses it anyway. A missing `env_file` is only a warning there, since it lives on the server.
 82. **`tack init` stays**, for scripts and machines without a terminal.
 
+## Options
+
+83. **`-f` follows the log in `tack logs`**, as with `docker logs` and `tail`; everywhere else it names the configuration. `tack logs -f x.yml`, which used to choose a file, is refused with the right command rather than misread.
+84. **`tack logs -f` without an id goes on with the next deployments**: with autodeploy, they start by themselves.
+85. **`-p` reads the path in the history**: only a project already deployed on this server can be named. It is refused together with `--file`.
+
 ## Open question
 
 - **Rollback from a git worktree** at the target SHA, so that the rollback uses the compose files of the old version. Outside the MVP. To be brought forward if the compose files change often.

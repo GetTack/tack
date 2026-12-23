@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"text/tabwriter"
 	"time"
 
 	"github.com/gettack/tack/internal/config"
 	"github.com/gettack/tack/internal/engine"
+	"github.com/gettack/tack/internal/state"
 )
 
 // deployFlags ajoute les options d'un déploiement.
@@ -30,8 +32,12 @@ func cmdDeploy(args []string, stdout, stderr io.Writer) int {
 	f.withAllowRoot()
 	f.DurationVar(&f.opts.Wait, "wait", 0, "")
 	f.BoolVar(&f.opts.NoNotify, "no-notify", false, "")
+	dryRun := f.Bool("dry-run", false, "")
 	if _, code, ok := f.parse(args, 0, stdout, stderr); !ok {
 		return code
+	}
+	if *dryRun {
+		return f.plan(stdout)
 	}
 	if !f.acceptRoot(stdout) {
 		return engine.ExitAborted
@@ -52,6 +58,10 @@ func cmdPlan(args []string, stdout, stderr io.Writer) int {
 	if _, code, ok := f.parse(args, 0, stdout, stderr); !ok {
 		return code
 	}
+	return f.plan(stdout)
+}
+
+func (f *deployFlags) plan(stdout io.Writer) int {
 	f.opts.ConfigPath = f.file
 	f.opts.Console = stdout
 	return engine.Plan(f.opts)
@@ -92,9 +102,17 @@ func cmdRollback(args []string, stdout, stderr io.Writer) int {
 	f.BoolVar(&yes, "y", false, "")
 	f.DurationVar(&opts.Wait, "wait", 0, "")
 	f.BoolVar(&opts.NoNotify, "no-notify", false, "")
+	list := f.Bool("list", false, "")
 	positional, code, ok := f.parse(args, 1, stdout, stderr)
 	if !ok {
 		return code
+	}
+	if *list {
+		if len(positional) > 0 {
+			fmt.Fprintln(stderr, "tack: --list takes no version")
+			return engine.ExitConfig
+		}
+		return listRollbacks(f.file, stdout)
 	}
 	if !f.acceptRoot(stdout) {
 		return engine.ExitAborted
@@ -113,6 +131,33 @@ func cmdRollback(args []string, stdout, stderr io.Writer) int {
 	opts.Verbose = f.verboseOutput()
 	opts.Signals = deploySignals()
 	return engine.Rollback(opts)
+}
+
+// listRollbacks affiche les versions que tack rollback peut restaurer.
+func listRollbacks(file string, stdout io.Writer) int {
+	p, _, records, code := loadHistory(file, stdout)
+	if code != 0 {
+		return code
+	}
+	if len(p.Rollback) == 0 {
+		fmt.Fprintf(stdout, "✗ %s describes no rollback: no rollback, release or compose section\n", file)
+		return engine.ExitConfig
+	}
+	choices := state.RollbackChoices(records)
+	if len(choices) == 0 {
+		fmt.Fprintln(stdout, "no other version was deployed successfully")
+		return 0
+	}
+	w := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, "VERSION\tID\tBRANCH\tDEPLOYED\tBY")
+	for i, r := range choices {
+		by := r.Author()
+		if i == 0 {
+			by += "  ← tack rollback"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", r.Tag, r.ID, dash(r.Branch), formatTime(r.StartedAt), by)
+	}
+	return exitOnError(w.Flush())
 }
 
 func cmdDown(args []string, stdout, stderr io.Writer) int {

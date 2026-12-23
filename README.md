@@ -327,18 +327,20 @@ release:
 | `tack validate` | checks `tack.yml` and `env_file` |
 | `tack create` | creates or edits `tack.yml` on screen, with an explanation and an example for each field |
 | `tack init` | generates a `tack.yml` (Compose template if there is a compose file). The generic template contains `REPLACE_ME` markers: tack refuses to deploy while any remain |
-| `tack rollback [id\|sha] [--yes]` | goes back to a version that was deployed successfully (asks for confirmation) |
+| `tack rollback [id\|sha] [--yes]` | goes back to a version that was deployed successfully (asks for confirmation). `--list` shows the possible versions, without changing anything |
 | `tack down [--yes]` | stops what the project deployed (asks for confirmation) |
-| `tack status` | live version, last deployment, deployment in progress |
+| `tack status [--json]` | live version, last deployment, deployment in progress; `--json` for scripts |
 | `tack history [-n N]` | lists the deployments |
-| `tack logs [id]` | log of a deployment (the latest by default) |
+| `tack logs [id]` | log of a deployment (the latest by default). `-f` prints it as it is written; without an id, it then goes on with the next deployments |
 | `tack door` | runs the door of `release.door` (to be run as a service) |
 | `tack follow [--install\|--uninstall]` | deploys each new commit of `git.branch`; with an option, creates or deletes its service |
 | `tack notify test` | sends a test message to each channel |
 | `tack version`, `tack uninstall [--purge]` | |
 | `tack update [--check]` | installs the latest published version, after checking its signature |
 
-Options: `-f/--file`, `--pull`, `--allow-dirty`, `--wait <duration>`, `--every <duration>`, `--no-notify`, `--allow-root`, `-v`, `-y/--yes`, `-n`, `--scan`.
+Options: `-f/--file` (only `--file` with `tack logs`), `-p/--project`, `--dry-run`, `--list`, `--json`, `--pull`, `--allow-dirty`, `--wait <duration>`, `--every <duration>`, `--no-notify`, `--allow-root`, `-v`, `-y/--yes`, `-n`, `--scan`.
+
+`tack -p shop status` works from any directory: `-p` finds the project by the name it was deployed under. `tack COMMAND --help` lists the options of a command.
 
 `tack` without a command never deploys: in a terminal, it opens the interface; without a terminal (CI, cron), it refuses with code 4.
 

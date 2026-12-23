@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"text/tabwriter"
 
 	"github.com/gettack/tack/internal/config"
@@ -39,12 +38,21 @@ func loadHistory(file string, stdout io.Writer) (*config.Project, *state.Store, 
 
 func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	f := newFlags("status")
+	asJSON := f.Bool("json", false, "")
 	if _, code, ok := f.parse(args, 0, stdout, stderr); !ok {
 		return code
 	}
-	p, store, records, code := loadHistory(f.file, stdout)
+	errorsTo := stdout
+	if *asJSON {
+		// Un script ne doit lire que du JSON sur la sortie standard.
+		errorsTo = stderr
+	}
+	p, store, records, code := loadHistory(f.file, errorsTo)
 	if code != 0 {
 		return code
+	}
+	if *asJSON {
+		return printStatusJSON(stdout, p, store, records)
 	}
 	fmt.Fprintln(stdout, p.Name)
 	liveTag, liveID := state.LiveVersion(records)
@@ -164,35 +172,4 @@ func exitOnError(err error) int {
 		return engine.ExitInternal
 	}
 	return 0
-}
-
-func cmdLogs(args []string, stdout, stderr io.Writer) int {
-	f := newFlags("logs")
-	positional, code, ok := f.parse(args, 1, stdout, stderr)
-	if !ok {
-		return code
-	}
-	_, store, records, code := loadHistory(f.file, stdout)
-	if code != 0 {
-		return code
-	}
-	if len(records) == 0 {
-		fmt.Fprintln(stdout, "no deployments")
-		return engine.ExitFailed
-	}
-	rec := records[0]
-	if len(positional) == 1 {
-		if rec = state.Find(records, positional[0]); rec == nil {
-			fmt.Fprintf(stdout, "✗ no deployment matches \"%s\" (see tack history)\n", positional[0])
-			return engine.ExitFailed
-		}
-	}
-	log, err := os.Open(store.LogPath(rec.ID))
-	if err != nil {
-		fmt.Fprintf(stdout, "✗ cannot read the log of %s: %v\n", rec.ID, err)
-		return engine.ExitFailed
-	}
-	defer log.Close()
-	_, err = io.Copy(stdout, log)
-	return exitOnError(err)
 }

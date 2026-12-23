@@ -19,58 +19,14 @@ import (
 
 	"github.com/gettack/tack/internal/engine"
 	"github.com/gettack/tack/internal/process"
+	"github.com/gettack/tack/internal/state"
 )
 
 // version est fixée à la compilation : -ldflags "-X main.version=0.1.0".
 var version = "dev"
 
-const usage = `tack deploys a project described by tack.yml.
-
-Usage:
-  tack                       opens the interface: projects, logs, deploy, rollback
-  tack deploy [options]      deploys the current commit
-  tack plan                  simulates the deployment, without running anything
-  tack validate              checks tack.yml and env_file
-  tack create                creates or edits tack.yml on screen, with help for each field
-  tack init                  generates a tack.yml to edit by hand
-  tack follow                deploys each new commit of git.branch, until stopped
-  tack rollback [id|sha]     goes back to a version that was deployed successfully
-  tack down                  stops what the project deployed
-  tack forget NAME           removes a project whose tack.yml is gone, with its history
-  tack list [--scan DIR]     projects on this server, with their version and containers
-  tack status                live version, last deployment, lock
-  tack history [-n N]        lists the deployments
-  tack logs [id]             prints a log (the latest by default)
-  tack door                  relays traffic to the live version
-  tack notify test           sends a test message to each channel
-  tack version               prints the version
-  tack update [--check]      installs the latest version, or says whether there is one
-  tack uninstall [--purge]   uninstalls tack
-
-Options:
-  -f, --file FILE      configuration (default: tack.yml)
-  --pull               fetch + merge --ff-only of git.branch before deploying
-  --allow-dirty        accepts modified tracked files
-  --wait DURATION      waits for the lock to be released (e.g. 5m)
-  --every DURATION     time between two looks at the branch (follow, default: git.check)
-  --install            creates the service that follows the branch (follow, git.autodeploy)
-  --uninstall          deletes that service (follow)
-  --autodeploy         pauses while git.autodeploy is not true (follow, used by that service)
-  --no-notify          sends no notification
-  --allow-root         runs as root (or administrator) without waiting; required for door and follow
-  -v                   prints all command output (default in CI)
-  -y, --yes            does not ask for confirmation
-  -n N                 number of deployments listed (history)
-  --scan DIR           adds the projects of this directory never deployed (list)
-
-Exit codes: 0 success · 1 failure · 2 rolled back · 3 rollback failed ·
-4 invalid configuration · 5 lock held · 6 interrupted · 10 internal error.
-`
-
-var commands = []string{"deploy", "list", "forget", "plan", "validate", "create", "init", "follow", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
-
 // valueFlags prennent une valeur dans l'argument suivant.
-var valueFlags = []string{"-f", "--file", "-file", "--wait", "-wait", "--every", "-every", "-n", "--n", "--scan", "-scan"}
+var valueFlags = []string{"-f", "--file", "-file", "--wait", "-wait", "--every", "-every", "-n", "--n", "--scan", "-scan", "-p", "--project", "-project"}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -123,7 +79,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "tack %s\n", version)
 		return 0
 	default:
-		fmt.Fprint(stdout, usage)
+		topic := ""
+		if len(rest) > 0 {
+			topic = rest[0]
+		}
+		fmt.Fprint(stdout, commandUsage(topic))
 		return 0
 	}
 }
@@ -132,7 +92,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // sans terminal. Il ne déploie jamais : un déploiement se demande par son nom.
 func cmdNone(args []string, open func(allowRoot bool) error, stdout, stderr io.Writer) int {
 	if slices.ContainsFunc(args, func(a string) bool { return a == "-h" || a == "-help" || a == "--help" }) {
-		fmt.Fprint(stdout, usage)
+		fmt.Fprint(stdout, usage())
 		return 0
 	}
 	allowRoot := len(args) == 1 && args[0] == "--allow-root"
@@ -166,7 +126,7 @@ func splitCommand(args []string) (string, []string) {
 			}
 			continue
 		}
-		if slices.Contains(commands, a) {
+		if isCommand(a) {
 			return a, append(args[:i:i], args[i+1:]...)
 		}
 		return "", args
@@ -177,15 +137,25 @@ func splitCommand(args []string) (string, []string) {
 // flags regroupe les options communes.
 type flags struct {
 	*flag.FlagSet
-	file      string
+	file string
+	// project désigne un projet de l'historique, à la place de file.
+	project   string
 	verbose   bool
 	allowRoot bool
 }
 
 func newFlags(name string) *flags {
+	f := newLongFlags(name)
+	f.StringVar(&f.file, "f", config.DefaultFile, "")
+	return f
+}
+
+// newLongFlags laisse -f à la commande.
+func newLongFlags(name string) *flags {
 	f := &flags{FlagSet: flag.NewFlagSet(name, flag.ContinueOnError)}
 	f.SetOutput(io.Discard)
-	f.StringVar(&f.file, "f", config.DefaultFile, "")
+	f.StringVar(&f.project, "p", "", "")
+	f.StringVar(&f.project, "project", "", "")
 	f.StringVar(&f.file, "file", config.DefaultFile, "")
 	f.BoolVar(&f.verbose, "v", false, "")
 	return f
@@ -203,7 +173,7 @@ func (f *flags) parse(args []string, maxArgs int, stdout, stderr io.Writer) (pos
 	for {
 		err := f.Parse(args)
 		if errors.Is(err, flag.ErrHelp) {
-			fmt.Fprint(stdout, usage)
+			fmt.Fprint(stdout, commandUsage(f.Name()))
 			return nil, 0, false
 		}
 		if err != nil {
@@ -220,7 +190,37 @@ func (f *flags) parse(args []string, maxArgs int, stdout, stderr io.Writer) (pos
 		fmt.Fprintf(stderr, "tack: unexpected argument \"%s\" (see tack help)\n", positional[maxArgs])
 		return nil, engine.ExitConfig, false
 	}
+	if err := f.findProject(); err != nil {
+		fmt.Fprintf(stderr, "tack: %v\n", err)
+		return nil, engine.ExitConfig, false
+	}
 	return positional, 0, true
+}
+
+// findProject remplace --project par le tack.yml de son dernier déploiement.
+func (f *flags) findProject() error {
+	if f.project == "" {
+		return nil
+	}
+	if f.file != config.DefaultFile {
+		return errors.New("--project and --file name the same thing: use only one")
+	}
+	names, err := state.Projects(state.Root())
+	if err != nil {
+		return err
+	}
+	// Le nom sert à construire un chemin : il doit venir de la liste.
+	if !slices.Contains(names, f.project) {
+		return fmt.Errorf("no project named \"%s\" on this server (see tack list)", f.project)
+	}
+	records, err := state.New(state.Root(), f.project).List()
+	if err != nil {
+		return err
+	}
+	if f.file = state.ConfigPath(records); f.file == "" {
+		return fmt.Errorf("the directory of %s is unknown: use --file", f.project)
+	}
+	return nil
 }
 
 // verbose : -v, ou par défaut en CI, où rien ne doit être replié.
