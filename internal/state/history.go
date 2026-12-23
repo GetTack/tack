@@ -121,7 +121,7 @@ func FindRollbackTarget(records []*Record, ref string) (*Record, error) {
 		if r := lastSucceededDeploy(records, live); r != nil {
 			return r, nil
 		}
-		return nil, fmt.Errorf("aucun déploiement réussi différent de la version en production : précisez tack rollback <id|sha>")
+		return nil, fmt.Errorf("no successful deployment other than the live version: use tack rollback <id|sha>")
 	}
 	var other *Record
 	for _, r := range records {
@@ -136,9 +136,9 @@ func FindRollbackTarget(records []*Record, ref string) (*Record, error) {
 		}
 	}
 	if other != nil {
-		return nil, fmt.Errorf("%s (%s %s) n'est pas un deploy SUCCEEDED : seule une version déployée avec succès peut être restaurée", other.ID, other.Kind, other.Status)
+		return nil, fmt.Errorf("%s (%s %s) is not a SUCCEEDED deploy: only a version that was deployed successfully can be restored", other.ID, other.Kind, other.Status)
 	}
-	return nil, fmt.Errorf("aucun déploiement ne correspond à « %s » (voir tack history)", ref)
+	return nil, fmt.Errorf("no deployment matches \"%s\" (see tack history)", ref)
 }
 
 // Find renvoie l'enregistrement d'ID ref, sinon le plus récent dont l'ID ou

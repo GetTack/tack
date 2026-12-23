@@ -82,7 +82,7 @@ func (s *Store) DoorSocket() string { return filepath.Join(s.dir, "door.sock") }
 func (s *Store) Init() error {
 	root := filepath.Dir(s.dir)
 	if _, err := os.Stat(root); err != nil {
-		return fmt.Errorf("%s introuvable (%v) : installez tack avec install.sh, ou définissez %s", root, err, RootEnv)
+		return fmt.Errorf("%s not found (%v): install tack with install.sh, or set %s", root, err, RootEnv)
 	}
 	for _, dir := range []string{s.dir, s.deploymentsDir(), filepath.Dir(s.LogPath(""))} {
 		if err := mkdirShared(dir); err != nil {
@@ -98,7 +98,7 @@ func mkdirShared(dir string) error {
 		return nil
 	}
 	if errors.Is(err, fs.ErrPermission) {
-		return fmt.Errorf("création de %s refusée : ajoutez ce compte au groupe tack (sudo usermod -aG tack $USER), puis reconnectez-vous", dir)
+		return fmt.Errorf("not allowed to create %s: add this account to the tack group (sudo usermod -aG tack $USER), then log in again", dir)
 	}
 	if err != nil {
 		return err
@@ -176,7 +176,7 @@ func readRecord(path string) (*Record, error) {
 	}
 	var r Record
 	if err := json.Unmarshal(data, &r); err != nil {
-		return nil, fmt.Errorf("enregistrement illisible %s : %v (déplacez le fichier hors de ce dossier)", path, err)
+		return nil, fmt.Errorf("cannot read record %s: %v (move the file out of this directory)", path, err)
 	}
 	// Le nom du fichier fait foi : l'ID sert à construire des chemins, et le
 	// contenu est modifiable par tout le groupe tack.
@@ -272,7 +272,7 @@ func (s *Store) RecoverOrphans(now time.Time) ([]*Record, error) {
 		r.Status = StatusAborted
 		r.Reason = ReasonProcessLost
 		r.RecoveredBy = CurrentAccount()
-		r.Error = "le processus tack a disparu pendant le déploiement (arrêt forcé, crash ou redémarrage)"
+		r.Error = "the tack process disappeared during the deployment (killed, crash or reboot)"
 		finished := now
 		r.FinishedAt = &finished
 		markInterrupted(r.Steps, now)
@@ -292,7 +292,7 @@ func markInterrupted(steps []StepResult, now time.Time) {
 		switch steps[i].Status {
 		case StepRunning, StepChecking:
 			steps[i].Status = StepFailed
-			steps[i].Error = "processus disparu"
+			steps[i].Error = "process gone"
 			finished := now
 			steps[i].FinishedAt = &finished
 		case StepPending:

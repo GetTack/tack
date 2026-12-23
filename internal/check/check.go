@@ -50,7 +50,7 @@ type FailedError struct {
 }
 
 func (e *FailedError) Error() string {
-	return fmt.Sprintf("check %s : %v après %d tentative%s", e.Kind, e.Last, e.Attempts, plural(e.Attempts))
+	return fmt.Sprintf("check %s: %v after %d attempt%s", e.Kind, e.Last, e.Attempts, plural(e.Attempts))
 }
 
 func (e *FailedError) Unwrap() error { return e.Last }
@@ -68,7 +68,7 @@ func plural(n int) string {
 func Run(ctx context.Context, c config.Check, env Env, report func(attempt int, err error)) error {
 	probe, err := newProbe(c, env)
 	if err != nil {
-		return fmt.Errorf("check %s : %w", c.Kind(), err)
+		return fmt.Errorf("check %s: %w", c.Kind(), err)
 	}
 	if err := sleep(ctx, c.StartPeriod); err != nil {
 		return err
@@ -82,7 +82,7 @@ func Run(ctx context.Context, c config.Check, env Env, report func(attempt int, 
 			return context.Cause(ctx)
 		}
 		if errors.Is(last, context.DeadlineExceeded) {
-			last = fmt.Errorf("pas de réponse en %s (attempt_timeout)", c.AttemptTimeout)
+			last = fmt.Errorf("no response within %s (attempt_timeout)", c.AttemptTimeout)
 		}
 		report(attempt, last)
 		if last == nil {
@@ -135,7 +135,7 @@ func newProbe(c config.Check, env Env) (probe, error) {
 	case c.Command != nil:
 		return commandProbe(c.Command.Run, env), nil
 	default:
-		return nil, errors.New("aucun type de check")
+		return nil, errors.New("no check type")
 	}
 }
 
@@ -187,19 +187,19 @@ func httpProbe(h config.HTTPCheck, interp func(string) (string, error)) (probe, 
 			if errors.As(err, &urlErr) {
 				err = urlErr.Err
 			}
-			return fmt.Errorf("requête impossible : %w", err)
+			return fmt.Errorf("request failed: %w", err)
 		}
 		defer resp.Body.Close()
 		if !slices.Contains(h.Status, resp.StatusCode) {
-			return fmt.Errorf("statut %d (attendu : %s)", resp.StatusCode, joinInts(h.Status))
+			return fmt.Errorf("status %d (expected: %s)", resp.StatusCode, joinInts(h.Status))
 		}
 		if contains != "" {
 			body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 			if err != nil {
-				return fmt.Errorf("lecture du corps : %w", err)
+				return fmt.Errorf("reading the body: %w", err)
 			}
 			if !bytes.Contains(body, []byte(contains)) {
-				return fmt.Errorf("statut %d, mais le corps ne contient pas « %s »", resp.StatusCode, contains)
+				return fmt.Errorf("status %d, but the body does not contain \"%s\"", resp.StatusCode, contains)
 			}
 		}
 		return nil
@@ -219,7 +219,7 @@ func tcpProbe(addr string) probe {
 		var d net.Dialer
 		conn, err := d.DialContext(ctx, "tcp", addr)
 		if err != nil {
-			return fmt.Errorf("connexion à %s impossible", addr)
+			return fmt.Errorf("cannot connect to %s", addr)
 		}
 		return conn.Close()
 	}
@@ -256,11 +256,11 @@ func composeProbe(c config.ComposeCheck, env Env) probe {
 				}
 				found = true
 				if err := checkState(ct.Name, ct.State, ct.Health, c.State); err != nil {
-					return fmt.Errorf("service %s : %w", service, err)
+					return fmt.Errorf("service %s: %w", service, err)
 				}
 			}
 			if !found {
-				return fmt.Errorf("service %s : aucun conteneur", service)
+				return fmt.Errorf("service %s: no container", service)
 			}
 		}
 		return nil
@@ -271,7 +271,7 @@ func composeProbe(c config.ComposeCheck, env Env) probe {
 // healthy).
 func checkState(name, status, health, want string) error {
 	if status != "running" {
-		return fmt.Errorf("conteneur %s %s", name, status)
+		return fmt.Errorf("container %s %s", name, status)
 	}
 	if want != config.StateHealthy {
 		return nil
@@ -280,9 +280,9 @@ func checkState(name, status, health, want string) error {
 	case "healthy":
 		return nil
 	case "":
-		return fmt.Errorf("conteneur %s sans healthcheck : impossible d'atteindre l'état healthy", name)
+		return fmt.Errorf("container %s has no healthcheck: it can never become healthy", name)
 	default:
-		return fmt.Errorf("conteneur %s %s", name, health)
+		return fmt.Errorf("container %s %s", name, health)
 	}
 }
 

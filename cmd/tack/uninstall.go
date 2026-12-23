@@ -30,43 +30,43 @@ func cmdUninstall(args []string, stdout, stderr io.Writer) int {
 		bin, err = filepath.EvalSymlinks(bin)
 	}
 	if err != nil {
-		fmt.Fprintf(stdout, "✗ emplacement du binaire inconnu : %v\n", err)
+		fmt.Fprintf(stdout, "✗ cannot find the tack binary: %v\n", err)
 		return engine.ExitInternal
 	}
 	if purge && !yes {
 		if !isTerminal(os.Stdin) {
-			fmt.Fprintln(stdout, "✗ pas de terminal pour confirmer --purge : relancez avec --yes")
+			fmt.Fprintln(stdout, "✗ no terminal to confirm --purge: run again with --yes")
 			return engine.ExitFailed
 		}
-		question := "Supprimer aussi /etc/tack (fichiers de secrets) et /var/lib/tack (historique et logs de tous les projets) ?"
+		question := "Also delete /etc/tack (secret files) and /var/lib/tack (history and logs of every project)?"
 		if !confirm(context.Background(), stdout, question) {
-			fmt.Fprintln(stdout, "désinstallation annulée")
+			fmt.Fprintln(stdout, "uninstall cancelled")
 			return engine.ExitFailed
 		}
 	}
 	if err := os.Remove(bin); err != nil {
-		fmt.Fprintf(stdout, "✗ suppression de %s : %v%s\n", bin, err, sudoHint(err))
+		fmt.Fprintf(stdout, "✗ deleting %s: %v%s\n", bin, err, sudoHint(err))
 		return engine.ExitFailed
 	}
-	fmt.Fprintf(stdout, "✓ %s supprimé\n", bin)
+	fmt.Fprintf(stdout, "✓ %s deleted\n", bin)
 	if !purge {
-		fmt.Fprintln(stdout, "  /etc/tack et /var/lib/tack sont conservés (tack uninstall --purge pour les supprimer)")
+		fmt.Fprintln(stdout, "  /etc/tack and /var/lib/tack are kept (tack uninstall --purge deletes them)")
 		return 0
 	}
 	for _, dir := range purgeDirs {
 		if err := os.RemoveAll(dir); err != nil {
-			fmt.Fprintf(stdout, "✗ suppression de %s : %v%s\n", dir, err, sudoHint(err))
+			fmt.Fprintf(stdout, "✗ deleting %s: %v%s\n", dir, err, sudoHint(err))
 			return engine.ExitFailed
 		}
-		fmt.Fprintf(stdout, "✓ %s supprimé\n", dir)
+		fmt.Fprintf(stdout, "✓ %s deleted\n", dir)
 	}
-	fmt.Fprintln(stdout, "  le groupe système tack est conservé : sudo groupdel tack pour le supprimer")
+	fmt.Fprintln(stdout, "  the tack system group is kept: sudo groupdel tack deletes it")
 	return 0
 }
 
 func sudoHint(err error) string {
 	if errors.Is(err, fs.ErrPermission) {
-		return " (relancez avec sudo)"
+		return " (run again with sudo)"
 	}
 	return ""
 }

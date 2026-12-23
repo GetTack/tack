@@ -43,20 +43,20 @@ type message struct {
 }
 
 var prefixes = map[string]string{
-	config.EventStarted:        "[DÉMARRAGE]",
+	config.EventStarted:        "[STARTED]",
 	config.EventSucceeded:      "[OK]",
-	config.EventFailed:         "[ÉCHEC]",
+	config.EventFailed:         "[FAILED]",
 	config.EventRolledBack:     "[ROLLBACK]",
-	config.EventRollbackFailed: "[CRITIQUE]",
-	config.EventAborted:        "[INTERROMPU]",
+	config.EventRollbackFailed: "[CRITICAL]",
+	config.EventAborted:        "[ABORTED]",
 	EventTest:                  "[TEST]",
 }
 
 var reasons = map[string]string{
-	state.ReasonStepFailed:  "échec d'une étape",
-	state.ReasonInterrupted: "interrompu",
-	state.ReasonTimeout:     "délai global dépassé",
-	state.ReasonProcessLost: "processus tack disparu",
+	state.ReasonStepFailed:  "a step failed",
+	state.ReasonInterrupted: "interrupted",
+	state.ReasonTimeout:     "overall time limit exceeded",
+	state.ReasonProcessLost: "the tack process is gone",
 }
 
 func priority(event string) string {
@@ -81,33 +81,33 @@ func buildMessage(event string, rec *state.Record, mask *logx.Masker) (message, 
 	if event != config.EventStarted {
 		status := rec.Status
 		if r, ok := reasons[rec.Reason]; ok {
-			status += " : " + r
+			status += ": " + r
 		}
-		add("Statut : %s", status)
+		add("Status: %s", status)
 	}
 	if rec.FailedStep != "" {
-		add("Étape fautive : %s", rec.FailedStep)
+		add("Failed step: %s", rec.FailedStep)
 	}
 	if rec.Error != "" {
-		add("Erreur : %s", rec.Error)
+		add("Error: %s", rec.Error)
 	}
 	if rb := rec.Rollback; rb != nil && rec.Kind == state.KindDeploy {
 		switch rec.Status {
 		case state.StatusRolledBack:
-			add("Version restaurée : %s", rb.TargetTag)
+			add("Restored version: %s", rb.TargetTag)
 		case state.StatusRollbackFailed:
-			add("Rollback vers %s en échec : intervention manuelle requise", rb.TargetTag)
+			add("Rollback to %s failed: manual action required", rb.TargetTag)
 		}
 	}
 	if steps := irreversibleSteps(rec); len(steps) > 0 {
-		add("Étapes non réversibles exécutées : %s", strings.Join(steps, ", "))
+		add("Irreversible steps that ran: %s", strings.Join(steps, ", "))
 	}
 	for _, w := range rec.Warnings {
-		add("Avertissement : %s", w)
+		add("Warning: %s", w)
 	}
-	who := fmt.Sprintf("déclenché par %s sur %s", rec.Author(), rec.Host)
+	who := fmt.Sprintf("started by %s on %s", rec.Author(), rec.Host)
 	if rec.FinishedAt != nil {
-		who = fmt.Sprintf("Durée %s · %s", logx.FormatDuration(rec.Duration()), who)
+		who = fmt.Sprintf("Took %s · %s", logx.FormatDuration(rec.Duration()), who)
 	}
 	add("%s · id %s", who, rec.ID)
 
@@ -207,7 +207,7 @@ func optional(s string) *string {
 
 // testMessage est le message de tack notify test.
 func testMessage(project, host string) (message, error) {
-	title := fmt.Sprintf("%s %s · notification de test", prefixes[EventTest], project)
+	title := fmt.Sprintf("%s %s · test notification", prefixes[EventTest], project)
 	body, err := json.Marshal(map[string]string{"event": EventTest, "project": project, "host": host})
 	if err != nil {
 		return message{}, err
@@ -215,7 +215,7 @@ func testMessage(project, host string) (message, error) {
 	return message{
 		event:    EventTest,
 		title:    title,
-		text:     title + "\nEnvoyée par tack notify test depuis " + host,
+		text:     title + "\nSent by tack notify test from " + host,
 		payload:  body,
 		priority: "default",
 	}, nil

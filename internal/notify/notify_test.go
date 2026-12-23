@@ -503,7 +503,7 @@ func TestDiscordContentIsAtMost2000Characters(t *testing.T) {
 			if !utf8.ValidString(content) {
 				t.Error("content n'est pas de l'UTF-8 valide")
 			}
-			if !strings.HasPrefix(content, "[ÉCHEC] ") {
+			if !strings.HasPrefix(content, "[FAILED] ") {
 				t.Errorf("content tronqué au début : %.80q", content)
 			}
 		})
@@ -516,8 +516,8 @@ func TestSlackPostsTextJSON(t *testing.T) {
 	if body := decodeJSON(t, req.body); len(body) != 1 {
 		t.Errorf("champs %v, seul text attendu", body)
 	}
-	if text := stringField(t, req.body, "text"); !strings.HasPrefix(text, "[ÉCHEC] ") {
-		t.Errorf("text ne commence pas par [ÉCHEC] :\n%s", text)
+	if text := stringField(t, req.body, "text"); !strings.HasPrefix(text, "[FAILED] ") {
+		t.Errorf("text ne commence pas par [FAILED] :\n%s", text)
 	}
 }
 
@@ -547,8 +547,8 @@ func TestNtfyPostsTextToTopicWithHeaders(t *testing.T) {
 	if req.path != "/deploys" {
 		t.Errorf("chemin %q, /deploys attendu", req.path)
 	}
-	if !strings.HasPrefix(string(req.body), "[ÉCHEC] ") {
-		t.Errorf("corps ne commençant pas par [ÉCHEC] :\n%s", req.body)
+	if !strings.HasPrefix(string(req.body), "[FAILED] ") {
+		t.Errorf("corps ne commençant pas par [FAILED] :\n%s", req.body)
 	}
 	if got := req.header.Get("Authorization"); got != "Bearer tk_0123456789" {
 		t.Errorf("Authorization = %q, \"Bearer tk_0123456789\" attendu", got)
@@ -562,8 +562,8 @@ func TestNtfyPostsTextToTopicWithHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Title %q non décodable : %v", raw, err)
 	}
-	if !strings.HasPrefix(title, "[ÉCHEC] shop") {
-		t.Errorf("Title décodé %q, « [ÉCHEC] shop… » attendu", title)
+	if !strings.HasPrefix(title, "[FAILED] shop") {
+		t.Errorf("Title décodé %q, « [FAILED] shop… » attendu", title)
 	}
 }
 

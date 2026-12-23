@@ -23,16 +23,16 @@ func cmdList(args []string, stdout, stderr io.Writer) int {
 		return engine.ExitFailed
 	}
 	if len(projects) == 0 {
-		fmt.Fprintf(stdout, "aucun projet dans %s", state.Root())
+		fmt.Fprintf(stdout, "no projects in %s", state.Root())
 		if *scanDir != "" {
-			fmt.Fprintf(stdout, " ni dans %s\n", *scanDir)
+			fmt.Fprintf(stdout, " or in %s\n", *scanDir)
 		} else {
-			fmt.Fprintln(stdout, " : cherchez ceux jamais déployés avec tack list --scan DOSSIER")
+			fmt.Fprintln(stdout, ": look for ones never deployed with tack list --scan DIR")
 		}
 		return 0
 	}
 	w := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "PROJET\tEN PROD\tDERNIER DÉPLOIEMENT\tCONTENEURS\tDOSSIER")
+	fmt.Fprintln(w, "PROJECT\tLIVE\tLAST DEPLOYMENT\tCONTAINERS\tDIRECTORY")
 	for _, p := range projects {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", p.Name, dash(p.LiveTag), describeLast(p), describeContainers(p.Containers), dash(p.Dir()))
 	}
@@ -41,7 +41,7 @@ func cmdList(args []string, stdout, stderr io.Writer) int {
 	}
 	for _, p := range projects {
 		for _, problem := range p.Problems {
-			fmt.Fprintf(stdout, "⚠ %s : %s\n", p.Name, problem)
+			fmt.Fprintf(stdout, "⚠ %s: %s\n", p.Name, problem)
 		}
 	}
 	return 0
@@ -50,13 +50,13 @@ func cmdList(args []string, stdout, stderr io.Writer) int {
 func describeLast(p *inventory.Project) string {
 	switch {
 	case p.Last != nil && p.Last == state.Stopped(p.Records):
-		return "arrêté " + formatTime(p.Last.StartedAt)
+		return "stopped " + formatTime(p.Last.StartedAt)
 	case p.Last != nil:
 		return p.Last.Status + " " + formatTime(p.Last.StartedAt)
 	case len(p.Problems) > 0:
 		return "-"
 	default:
-		return "jamais déployé"
+		return "never deployed"
 	}
 }
 
@@ -65,8 +65,8 @@ func describeContainers(c *inventory.Containers) string {
 	case c == nil:
 		return "-"
 	case c.Total == 0:
-		return "aucun"
+		return "none"
 	default:
-		return fmt.Sprintf("%d/%d en marche", c.Running, c.Total)
+		return fmt.Sprintf("%d/%d running", c.Running, c.Total)
 	}
 }

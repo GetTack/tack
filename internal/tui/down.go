@@ -31,16 +31,16 @@ func (m *model) drawDown(c *canvas) {
 	p := m.current()
 	c.right(2, cutPath(p.ConfigPath, c.w-50), dim)
 	if !canStopProject(p) || len(p.Config.Down) == 0 {
-		c.put(2, 2, "Rien à arrêter d'ici", bold)
+		c.put(2, 2, "Nothing to stop from here", bold)
 		if canStopProject(p) {
-			c.putWrapped(2, 4, c.w-4, 3, "tack.yml ne dit pas comment arrêter ce projet. Ajoutez-y une section down, avec par exemple la commande systemctl stop "+p.Name+".", plain)
+			c.putWrapped(2, 4, c.w-4, 3, "tack.yml does not say how to stop this project. Add a down section to it, for example with the command systemctl stop "+p.Name+".", plain)
 		}
-		drawKeys(c, hint{"Échap", "retour"})
+		drawKeys(c, hint{"Esc", "back"})
 		return
 	}
-	c.put(2, 2, "Arrêter "+cut(p.Name, 30)+" ?", bold)
-	c.put(2, 3, "Il ne répondra plus jusqu'au prochain déploiement.", warn)
-	c.put(2, 5, "Ce que tack va lancer", dim)
+	c.put(2, 2, "Stop "+cut(p.Name, 30)+"?", bold)
+	c.put(2, 3, "It will not respond until the next deployment.", warn)
+	c.put(2, 5, "What tack will run", dim)
 	steps := p.Config.Down
 	room := max(1, c.h-14)
 	for i, s := range steps[:min(room, len(steps))] {
@@ -49,10 +49,10 @@ func (m *model) drawDown(c *canvas) {
 	}
 	y := 7 + min(room, len(steps))
 	if hidden := len(steps) - room; hidden > 0 {
-		c.put(2, y, fmt.Sprintf("et %s de plus", count(hidden, "étape")), dim)
+		c.put(2, y, fmt.Sprintf("and %s more", count(hidden, "step")), dim)
 		y++
 	}
-	c.put(2, y, "tack ne supprime rien de lui-même : images et volumes Docker restent en place.", dim)
-	c.put(2, y+1, "Pour le remettre en ligne : d pour déployer, r pour reprendre une version.", dim)
-	drawKeys(c, hint{"↵", "arrêter"}, hint{"Échap", "annuler"})
+	c.put(2, y, "tack deletes nothing by itself: Docker images and volumes stay in place.", dim)
+	c.put(2, y+1, "To bring it back: d to deploy, r to restore a version.", dim)
+	drawKeys(c, hint{"↵", "stop"}, hint{"Esc", "cancel"})
 }

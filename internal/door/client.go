@@ -18,7 +18,7 @@ func Check(ctx context.Context, socket, listen string, protocols []string) error
 		return err
 	}
 	if res.Listen != listen || !slices.Equal(res.Protocols, protocols) {
-		return fmt.Errorf("la porte écoute %s (%s), mais tack.yml demande %s (%s) : redémarrez-la",
+		return fmt.Errorf("the door listens on %s (%s), but tack.yml asks for %s (%s): restart it",
 			res.Listen, strings.Join(res.Protocols, ", "), listen, strings.Join(protocols, ", "))
 	}
 	return nil
@@ -32,7 +32,7 @@ func Switch(ctx context.Context, socket string, port int) error {
 		return err
 	}
 	if res.Port != port {
-		return fmt.Errorf("la porte vise le port %d au lieu de %d", res.Port, port)
+		return fmt.Errorf("the door points to port %d instead of %d", res.Port, port)
 	}
 	return nil
 }
@@ -51,15 +51,15 @@ func call(ctx context.Context, socket string, req request) (response, error) {
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", socket)
 	if err != nil {
-		return res, fmt.Errorf("la porte ne répond pas (%w) : lancez-la avec tack door", err)
+		return res, fmt.Errorf("the door is not responding (%w): start it with tack door", err)
 	}
 	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(controlTimeout))
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
-		return res, fmt.Errorf("commande de la porte : %w", err)
+		return res, fmt.Errorf("command to the door: %w", err)
 	}
 	if err := json.NewDecoder(conn).Decode(&res); err != nil {
-		return res, fmt.Errorf("réponse de la porte : %w", err)
+		return res, fmt.Errorf("response from the door: %w", err)
 	}
 	return res, nil
 }

@@ -317,7 +317,7 @@ func TestReleaseReturnsWhenVersionBreaksAfterSwitch(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(r.marks, "broken-"+v2), nil, 0o600)
 	}()
 	rec := r.assertStatus(r.deploy(), engine.ExitRolledBack, state.StatusRolledBack, state.ReasonStepFailed)
-	if !strings.Contains(rec.Error, "après 5 tentatives") {
+	if !strings.Contains(rec.Error, "after 5 attempts") {
 		t.Errorf("watch_failures ignoré : %s", rec.Error)
 	}
 	if rec.FailedStep != "watch" || rec.Rollback.TargetTag != v1 {
@@ -360,7 +360,7 @@ func TestReleaseStaysWhenPreviousVersionFailsToo(t *testing.T) {
 	v2 := r.commit(map[string]string{"f": "2"})
 	r.breakBothAfterSwitch(v1, v2)
 	rec := r.assertStatus(r.deploy(), engine.ExitFailed, state.StatusFailed, state.ReasonStepFailed)
-	if !strings.Contains(rec.Error, "précédente échoue aussi") || rec.Rollback != nil {
+	if !strings.Contains(rec.Error, "previous version is failing too") || rec.Rollback != nil {
 		t.Errorf("erreur %q, rollback %v", rec.Error, rec.Rollback)
 	}
 	r.repair(v2, v1)
@@ -384,7 +384,7 @@ func TestReleaseSurvivesATemporarySharedFailure(t *testing.T) {
 		r.repair(v2, v1)
 	}()
 	rec := r.assertStatus(r.deploy(), engine.ExitSucceeded, state.StatusSucceeded, "")
-	if log := r.logOf(rec.ID); !strings.Contains(log, "les deux versions échouent") {
+	if log := r.logOf(rec.ID); !strings.Contains(log, "both versions are failing") {
 		t.Error("la panne commune n'a pas été vue")
 	}
 	r.assertServing(v2)
@@ -463,7 +463,7 @@ func TestReleaseRefusesABusyPort(t *testing.T) {
 	}
 	defer l.Close()
 	rec := r.assertStatus(r.deploy(), engine.ExitFailed, state.StatusFailed, state.ReasonStepFailed)
-	if !strings.Contains(rec.Error, "déjà utilisé") || r.mark("starts") != "" {
+	if !strings.Contains(rec.Error, "already used") || r.mark("starts") != "" {
 		t.Errorf("erreur %q, démarrages %q", rec.Error, r.mark("starts"))
 	}
 }
@@ -532,7 +532,7 @@ func TestReleasePlan(t *testing.T) {
 	if code := engine.Plan(engine.DeployOptions{Options: r.options()}); code != engine.ExitSucceeded {
 		t.Fatalf("code %d", code)
 	}
-	for _, want := range []string{fmt.Sprintf("emplacement b (port %d)", r.ports[1]), r.listen, "stop-old", "switch-back"} {
+	for _, want := range []string{fmt.Sprintf("slot b (port %d)", r.ports[1]), r.listen, "stop-old", "switch-back"} {
 		if !strings.Contains(r.console.String(), want) {
 			t.Errorf("« %s » absent du plan :\n%s", want, r.console.String())
 		}

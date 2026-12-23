@@ -185,7 +185,7 @@ func TestUDPClientFollowsWhenItsVersionStops(t *testing.T) {
 
 func TestSecondDoorIsRefusedAndStaleSocketReplaced(t *testing.T) {
 	d, cfg := openTest(t)
-	if _, err := Open(cfg, t.Logf); err == nil || !strings.Contains(err.Error(), "déjà") {
+	if _, err := Open(cfg, t.Logf); err == nil || !strings.Contains(err.Error(), "already running") {
 		t.Fatalf("seconde porte : %v", err)
 	}
 	if err := Check(context.Background(), cfg.Socket, cfg.Listen, cfg.Protocols); err != nil {

@@ -1,90 +1,93 @@
-# Décisions d'implémentation
+# Implementation decisions
 
-Ce document recense les points où l'implémentation précise ou modifie la spécification MVP v0.4. Chaque écart est assumé. La spec doit être mise à jour en conséquence, ou le code corrigé.
+This document lists the points where the implementation clarifies or changes the MVP v0.4 specification. Every deviation is deliberate. The spec must be updated accordingly, or the code fixed.
 
-## Écarts déjà identifiés dans le document de passation
+## Deviations already identified in the handover document
 
-1. **Budget du rollback.** `timeout` borne les étapes principales. Le rollback a son propre budget, de même durée : sinon, un rollback déclenché par le délai global n'aurait plus de temps pour s'exécuter. La spec disait « rollback compris ».
-2. **Cible du rollback automatique.** C'est la version réellement en production d'après l'historique : dernier deploy `SUCCEEDED`, cible d'un deploy `ROLLED_BACK` ou d'un rollback manuel réussi, selon le plus récent. Elle n'est retenue que si elle diffère du tag déployé. À défaut, tack prend le dernier deploy `SUCCEEDED` d'un autre tag. La spec disait seulement « dernier deploy SUCCEEDED ».
-3. **Erreur Git en préparation** (pas un dépôt, arbre modifié, divergence, mauvaise branche) : code 1, sans enregistrement.
-4. **Exécution en root** : `deploy` et `rollback` préviennent et attendent 5 secondes, le temps d'annuler (code 6), même sans terminal. `--allow-root` supprime l'attente. `door`, qui tourne en permanence sans avoir besoin de root, le refuse sans cette option (code 4).
-5. **Signaux pendant un rollback** : le premier avertit, le second arrête de force. Ils sont comptés depuis le début du rollback.
-6. **État attendu par défaut** : `running` pour `compose.health`, `check.container.state` et `check.compose.state`.
+1. **Rollback time limit.** `timeout` bounds the main steps. The rollback has its own limit, of the same length: otherwise, a rollback triggered by the overall time limit would have no time left to run. The spec said "rollback included".
+2. **Target of the automatic rollback.** It is the version that is really live according to the history: last `SUCCEEDED` deploy, target of a `ROLLED_BACK` deploy or of a successful manual rollback, whichever is most recent. It is only used if it differs from the deployed tag. Failing that, tack takes the last `SUCCEEDED` deploy of another tag. The spec only said "last SUCCEEDED deploy".
+3. **Git error during preparation** (not a repository, modified tree, divergence, wrong branch): code 1, without a record.
+4. **Running as root**: `deploy` and `rollback` warn and wait 5 seconds, long enough to cancel (code 6), even without a terminal. `--allow-root` skips the wait. `door`, which runs permanently without needing root, refuses it without this option (code 4).
+5. **Signals during a rollback**: the first warns, the second forces it to stop. They are counted from the start of the rollback.
+6. **Default expected state**: `running` for `compose.health`, `check.container.state` and `check.compose.state`.
 
-## Décisions prises pendant la réécriture
+## Decisions made during the rewrite
 
-7. **`--pull` relit `tack.yml`.** Si l'avance rapide change HEAD, la configuration est rechargée et revalidée : la version du commit déployé fait foi. Sans cela, un `tack deploy --pull` lancé par la CI exécuterait le `tack.yml` du commit précédent. Si le nom du projet change avec la mise à jour, tack s'arrête (code 4) : le verrou et l'historique pris sont ceux de l'ancien nom.
-8. **Interruption pendant l'attente du verrou** (`--wait`) : code 6, sans enregistrement.
-9. **Rollback manuel refusé à la confirmation** : code 1, sans enregistrement. Sans terminal et sans `--yes`, tack refuse aussi avec le code 1.
-10. **Rollback manuel vers la version déjà en production** : accepté, après une question qui le signale (« Réappliquer »).
-11. **Étape `uses`** : elle peut surcharger `name`, `timeout`, `on_fail`, `check` et `env`. `run`, `workdir` et `reversible` sont refusés.
-12. **Raccourcis compose** : `compose/pull`, `compose/build`, `compose/up` et `compose/prune` sont interdits dans le bloc rollback, et `compose/rollback` ne s'emploie que là. `compose.services` doit lister au moins un service.
-13. **Check de `compose/up`** : il interroge l'état toutes les 3 s, au plus pendant `health_timeout`, soit `ceil(health_timeout / 3s)` tentatives.
-14. **`compose/prune`** : il garde les tags protégés (version en cours, version en production, cible de rollback), puis les tags les plus récents de l'historique, jusqu'à `keep_images` au total. Si `keep_images` est inférieur au nombre de tags protégés, ceux-ci sont tous gardés quand même.
-15. **Healthcheck** : `health: healthy` exige un healthcheck déclaré dans le fichier compose. Un `HEALTHCHECK` défini seulement dans le Dockerfile n'est pas visible par `docker compose config`.
-16. **Docker Compose v2 ou plus** : toute version majeure ≥ 2 du plugin `docker compose` est acceptée (la v5 l'est donc).
-17. **Check `compose` avec `services: all`**, ou `services` absent : il porte sur tous les services de `docker compose config --services`. Chaque service doit avoir au moins un conteneur, et tous ses conteneurs (arrêtés compris) doivent être dans l'état attendu.
-18. **Échec d'une étape `on_fail: abort` après l'activation** : l'état est `FAILED`, sans rollback, conformément à la spec. tack ajoute un avertissement : la production peut tourner sur la nouvelle version.
-19. **Version en production** : les états `FAILED`, `ABORTED` et `ROLLBACK_FAILED` sont ignorés pour la déterminer, y compris quand l'échec a suivi une activation.
-20. **Rétention** : `history.keep` ne supprime jamais l'enregistrement de la version en production, le dernier deploy `SUCCEEDED`, ni le dernier deploy `SUCCEEDED` différent de la version en production (la cible par défaut de `tack rollback`).
-21. **Historique impossible à écrire en cours de route** : tack termine le déploiement, l'annonce aussitôt, puis sort avec le code 10, quel que soit l'état final. Un historique faux fausserait la cible des prochains rollbacks.
-22. **Notification `started`** : elle part en arrière-plan. tack attend la fin de tous les envois avant de sortir, après avoir affiché le résumé. Les avertissements d'envoi s'affichent et vont au log, mais pas dans l'enregistrement, qui est déjà final à ce moment.
-23. **Orphelins** : un orphelin marqué `ABORTED (process_lost)` reçoit sa notification `aborted` au lancement suivant, pour respecter la règle « exactement un événement final par déploiement ».
-24. **`tack status`** : le déploiement en cours est déduit du dernier enregistrement et de l'existence de son processus. Tester le verrou pourrait, pendant un instant, faire échouer un déploiement lancé au même moment.
-25. **`--allow-dirty`** : l'image est taguée avec le SHA court du commit, même si l'arbre contient des modifications. Un rollback vers ce tag restaure donc une version qui ne correspond à aucun commit. L'enregistrement porte `dirty: true`.
-26. **Interpolation** : un `$` qui n'est suivi ni de `{` ni de `$` reste littéral.
-27. **Format de `env_file`** : `CLE=valeur`, commentaires `#`, préfixe `export`, guillemets doubles (`\"`, `\\`, `\n`) ou simples (texte littéral). Aucune variable n'est développée, et les valeurs sur plusieurs lignes sont refusées.
-28. **Validation des URL** : les champs `url` (checks et notifications) doivent donner, après interpolation, une URL `http(s)://` avec un hôte. Les variables `TACK_*` sont remplacées par une valeur fictive pendant la validation.
-29. **`git.remote` et `git.branch`** ne peuvent pas commencer par `-`, pour qu'on ne puisse pas les faire passer pour une option de git.
-30. **Bibliothèque YAML** : `go.yaml.in/yaml/v3`, la suite maintenue de `gopkg.in/yaml.v3`, qui est archivée. L'API est la même.
+7. **`--pull` reads `tack.yml` again.** If the fast-forward changes HEAD, the configuration is reloaded and validated again: the version in the deployed commit is authoritative. Otherwise, a `tack deploy --pull` started by CI would run the `tack.yml` of the previous commit. If the project name changes with the update, tack stops (code 4): the lock and history taken are those of the old name.
+8. **Interruption while waiting for the lock** (`--wait`): code 6, without a record.
+9. **Manual rollback declined at the confirmation**: code 1, without a record. Without a terminal and without `--yes`, tack also refuses with code 1.
+10. **Manual rollback to the version already live**: accepted, after a question that points it out ("Apply … again?").
+11. **`uses` step**: it can override `name`, `timeout`, `on_fail`, `check` and `env`. `run`, `workdir` and `reversible` are refused.
+12. **Compose shortcuts**: `compose/pull`, `compose/build`, `compose/up` and `compose/prune` are not allowed in the rollback block, and `compose/rollback` is only used there. `compose.services` must list at least one service.
+13. **Check of `compose/up`**: it queries the state every 3 s, for `health_timeout` at most, that is `ceil(health_timeout / 3s)` attempts.
+14. **`compose/prune`**: it keeps the protected tags (current version, live version, rollback target), then the most recent tags of the history, up to `keep_images` in total. If `keep_images` is lower than the number of protected tags, they are all kept anyway.
+15. **Healthcheck**: `health: healthy` requires a healthcheck declared in the compose file. A `HEALTHCHECK` defined only in the Dockerfile is not visible to `docker compose config`.
+16. **Docker Compose v2 or later**: any major version ≥ 2 of the `docker compose` plugin is accepted (so v5 is).
+17. **`compose` check with `services: all`**, or without `services`: it covers every service of `docker compose config --services`. Each service must have at least one container, and all its containers (including stopped ones) must be in the expected state.
+18. **Failure of an `on_fail: abort` step after the activation**: the status is `FAILED`, without rollback, as the spec says. tack adds a warning: production may be running the new version.
+19. **Live version**: the statuses `FAILED`, `ABORTED` and `ROLLBACK_FAILED` are ignored when determining it, including when the failure followed an activation.
+20. **Retention**: `history.keep` never deletes the record of the live version, the last `SUCCEEDED` deploy, or the last `SUCCEEDED` deploy that differs from the live version (the default target of `tack rollback`).
+21. **History that cannot be written midway**: tack finishes the deployment, reports it at once, then exits with code 10, whatever the final status. A wrong history would distort the target of the next rollbacks.
+22. **`started` notification**: it is sent in the background. tack waits for all sends to finish before exiting, after showing the summary. Send warnings are shown and logged, but not stored in the record, which is already final by then.
+23. **Orphans**: an orphan marked `ABORTED (process_lost)` gets its `aborted` notification at the next run, to respect the rule "exactly one final event per deployment".
+24. **`tack status`**: the deployment in progress is deduced from the last record and from the existence of its process. Testing the lock could, for an instant, make a deployment started at the same moment fail.
+25. **`--allow-dirty`**: the image is tagged with the short SHA of the commit, even if the tree contains changes. A rollback to that tag therefore restores a version that matches no commit. The record carries `dirty: true`.
+26. **Interpolation**: a `$` followed by neither `{` nor `$` stays literal.
+27. **`env_file` format**: `KEY=value`, `#` comments, `export` prefix, double quotes (`\"`, `\\`, `\n`) or single quotes (literal text). No variable is expanded, and multi-line values are refused.
+28. **URL validation**: the `url` fields (checks and notifications) must give, after interpolation, an `http(s)://` URL with a host. The `TACK_*` variables are replaced with a dummy value during validation.
+29. **`git.remote` and `git.branch`** cannot start with `-`, so that they cannot be passed off as a git option.
+30. **YAML library**: `go.yaml.in/yaml/v3`, the maintained successor of `gopkg.in/yaml.v3`, which is archived. The API is the same.
 
-## Section `release`
+## `release` section
 
-31. **Emplacement en production** : il est déduit de l'historique (`slot`, `previous_slot`, `confirmed`), sans second fichier d'état qui pourrait le contredire.
-32. **Point de non-retour** : `confirmed` est écrit sur disque après la surveillance et avant l'arrêt de l'ancienne version. Un processus disparu avant laisse l'ancienne version en marche : le déploiement suivant y renvoie d'abord le trafic. Une interruption après laisse la nouvelle version en production (`SUCCEEDED`, avec un avertissement).
-33. **Cible du retour automatique** : toujours la version en production, même si on redéploie le même tag, puisqu'elle tourne encore.
-34. **Rollback manuel** : la version cible ne tourne plus. Elle est donc essayée, basculée et surveillée comme une nouvelle version, sans les autres étapes. Les codes de sortie sont ceux d'un déploiement.
-35. **Après `release`**, les étapes doivent être en `on_fail: continue` : l'ancienne version est arrêtée, un échec ne pourrait plus revenir en arrière.
-36. **`stop` est lancé avant chaque essai**, et le port doit être libre : un reste d'essai répondrait au check à la place de la nouvelle version.
-37. **Porte** : un relais TCP et UDP dans un processus séparé, commandé par un socket Unix réservé au groupe tack. Aucune règle de pare-feu ni de réseau Docker n'est modifiée. Une connexion TCP ouverte finit sur sa version ; un client UDP change de version quand la sienne ne répond plus.
+31. **Live slot**: it is deduced from the history (`slot`, `previous_slot`, `confirmed`), without a second state file that could contradict it.
+32. **Point of no return**: `confirmed` is written to disk after the watch and before the old version is stopped. A process that disappears earlier leaves the old version running: the next deployment first sends traffic back to it. An interruption later leaves the new version live (`SUCCEEDED`, with a warning).
+33. **Target of the automatic return**: always the live version, even when deploying the same tag again, since it is still running.
+34. **Manual rollback**: the target version is no longer running. It is therefore tried, switched to and watched like a new version, without the other steps. The exit codes are those of a deployment.
+35. **After `release`**, steps must be `on_fail: continue`: the old version is stopped, a failure could no longer go back.
+36. **`stop` runs before each trial**, and the port must be free: a leftover trial would answer the check instead of the new version.
+37. **Door**: a TCP and UDP relay in a separate process, controlled through a Unix socket reserved for the tack group. No firewall rule or Docker network is changed. An open TCP connection ends on its version; a UDP client changes version when its own stops responding.
+38. **Shared outage**: before going back, tack tests the old version with `check` (and not `live_check`, which may target the public address). If it responds, tack tests the new one a last time: a shared outage may have ended between the two. If the old one also fails until the end of `watch`, the status is `FAILED`, but the new version is recorded as live, since traffic goes to it.
+39. **`watch_failures`** replaces `retries` during the watch. A `retries` in `live_check` gives a warning.
 
-38. **Panne commune** : avant de revenir en arrière, tack teste l'ancienne version avec `check` (et non `live_check`, qui peut viser l'adresse publique). Si elle répond, il teste une dernière fois la nouvelle : une panne commune a pu se terminer entre les deux. Si l'ancienne échoue aussi jusqu'à la fin de `watch`, l'état est `FAILED`, mais la nouvelle version est enregistrée comme étant en production, puisque le trafic y est.
-39. **`watch_failures`** remplace `retries` pendant la surveillance. Un `retries` dans `live_check` donne un avertissement.
+## Commands
 
-## Commandes
+40. **`tack deploy`** is the only way to deploy, by hand or from CI. `tack` without a command opens the interface in a terminal and refuses elsewhere (code 4); followed by options (`tack --pull`), it always refuses and gives the right command.
+41. **`config_path`** is added to the records: the absolute path of `tack.yml`. Old records remain readable; `tack list` then shows `-` for the directory, until the next deployment or with `--scan`.
+42. **`tack list`** only counts the containers of the `compose` section. With `release`, they are started by the `start` script: tack cannot name them and shows `-`. A project that cannot be read is reported without hiding the others.
+43. **`tack list --scan`** explores four levels, without following symbolic links or entering hidden directories, `node_modules` and `vendor`. As the history is stored by name, two directories with the same name are reported.
 
-40. **`tack deploy`** est la seule façon de déployer, à la main comme en CI. `tack` sans commande ouvre l'interface dans un terminal et refuse ailleurs (code 4) ; suivi d'options (`tack --pull`), il refuse toujours et indique la bonne commande.
-41. **`config_path`** est ajouté aux enregistrements : le chemin absolu de `tack.yml`. Les anciens enregistrements restent lisibles ; `tack list` affiche alors `-` pour le dossier, jusqu'au prochain déploiement ou avec `--scan`.
-42. **`tack list`** ne compte que les conteneurs de la section `compose`. Avec `release`, ils sont lancés par le script `start` : tack ne sait pas les nommer et affiche `-`. Un projet illisible est signalé sans masquer les autres.
-43. **`tack list --scan`** explore quatre niveaux, sans suivre les liens symboliques ni entrer dans les dossiers cachés, `node_modules` et `vendor`. L'historique étant rangé par nom, deux dossiers de même nom sont signalés.
+## Author of a deployment
 
-## Auteur d'un déploiement
+44. **`triggered_by` is the effective account of the process**, not `$USER`, which anyone can choose. An account missing from `/etc/passwd` is shown as `uid:N`: without cgo, Go would otherwise fall back on `$USER`. `sudo -u deployer` gives `deployer`: `$SUDO_USER` could be forged too.
+45. **`origin`** is separate from the account: `user`, or `ci` if `$CI` is set. A record without `origin` is older and is shown as "unverified".
+46. **File owner**: the history can be changed by the `tack` group, but only root can give a file to another account. An owner that differs from the author is therefore reported. Recovering an orphan rewrites its file: `recovered_by` records the account that did it. An account deleted since then also triggers the warning, with `uid:N`.
 
-44. **`triggered_by` est le compte effectif du processus**, pas `$USER`, que chacun choisit. Un compte absent de `/etc/passwd` s'affiche `uid:N` : sans cgo, Go se rabattrait sinon sur `$USER`. `sudo -u deployer` donne `deployer` : `$SUDO_USER` serait aussi falsifiable.
-45. **`origin`** est séparé du compte : `user`, ou `ci` si `$CI` est défini. Un enregistrement sans `origin` est antérieur et s'affiche « non vérifié ».
-46. **Propriétaire du fichier** : l'historique est modifiable par le groupe `tack`, mais seul root peut donner un fichier à un autre compte. Un propriétaire différent de l'auteur est donc signalé. La reprise d'un orphelin réécrit son fichier : `recovered_by` note le compte qui l'a fait. Un compte supprimé depuis déclenche aussi l'alerte, avec `uid:N`.
+## Interface and updates
 
-## Interface et mise à jour
+47. **The interface does not deploy by itself**: it starts `tack deploy` or `tack rollback --yes` in a separate session, then follows the record and the log. Quitting it, or losing the SSH connection, therefore does not stop a deployment. Deploying always requires going through the plan.
+48. **Interrupting from the interface** sends a SIGINT after confirmation, once only, and never during a rollback: a second signal would cut it short.
+49. **All displayed text is cleaned** (`internal/tui/canvas.go`): a log or a commit message cannot send a sequence to the terminal.
+50. **The ID of a record comes from its file name**, not from its content, which the `tack` group can change and which is used to build paths. The interface shows the path of `tack.yml` before deploying, because that path also comes from the history.
+51. **`tack update`** checks the minisign signature in Go: requiring `minisign` would have pushed people to skip it. As the version number is not signed, the binary is run with `version` before replacing the old one. Nothing updates by itself.
+52. **Bubble Tea v2** draws the interface. It needs Go 1.26 to compile, which changes nothing for a published binary.
 
-47. **L'interface ne déploie pas elle-même** : elle lance `tack deploy` ou `tack rollback --yes` dans une session séparée, puis suit l'enregistrement et le log. La quitter, ou perdre la connexion SSH, n'arrête donc pas un déploiement. Déployer demande toujours de passer par le plan.
-48. **Interrompre depuis l'interface** envoie un SIGINT après confirmation, une seule fois, et jamais pendant un retour en arrière : un second signal le couperait.
-49. **Tout texte affiché est nettoyé** (`internal/tui/canvas.go`) : un log ou un message de commit ne peut pas envoyer de séquence au terminal.
-50. **L'ID d'un enregistrement vient du nom de son fichier**, pas de son contenu, qui est modifiable par le groupe `tack` et sert à construire des chemins. L'interface affiche le chemin de `tack.yml` avant de déployer, car ce chemin vient aussi de l'historique.
-51. **`tack update`** vérifie la signature minisign en Go : exiger `minisign` aurait poussé à s'en passer. Le numéro de version n'étant pas signé, le binaire est lancé avec `version` avant de remplacer l'ancien. Rien ne se met à jour tout seul.
-52. **Bubble Tea v2** dessine l'interface. Elle demande Go 1.26 pour compiler, ce qui ne change rien pour un binaire publié.
+## Projects without Git
 
-## Projets sans Git
+53. **Git is not mandatory.** tack needs a unique name per version, not a commit. Without a repository, the tag is the ID of the record, so the UTC date: `sha` stays empty, with no fake SHA. The link between a version and its exact code is lost, and tack says so ("no Git, dated version").
+54. **A repository that cannot be read is not a missing repository.** If there is a `.git` in the directory or a parent, tack refuses to deploy rather than silently moving to dated versions.
 
-53. **Git n'est pas obligatoire.** tack a besoin d'un nom unique par version, pas d'un commit. Sans dépôt, le tag est l'ID de l'enregistrement, donc la date UTC : `sha` reste vide, sans faux SHA. On perd le lien entre une version et son code exact, ce que tack affiche (« sans Git, version datée »).
-54. **Un dépôt illisible n'est pas une absence de dépôt.** Si un `.git` existe dans le dossier ou un parent, tack refuse de déployer plutôt que de passer en silence aux versions datées.
+## Stopping a project
 
-## Arrêt d'un projet
+55. **`compose/stop` and not `compose/down`**: `down` deletes the containers and detaches their anonymous volumes. A database would look empty at the next start. The trade-off: a service with `restart: always` starts again with Docker.
+56. **A stop is a record** of kind `down`. It clears the live version, and the failure of a later deployment restarts nothing: the user had chosen to stop.
+57. **After a stop, the trial avoids the slot the door or proxy still targets**, otherwise visitors would reach a version not tested yet.
+58. **The `tack init` template does not deploy as it is** (`REPLACE_ME`): `echo` commands looked like a real deployment. The marker of templates created up to 0.3.0, `A_REMPLACER`, is still refused: it may remain in a rollback block.
 
-55. **`compose/stop` et non `compose/down`** : `down` supprime les conteneurs et détache leurs volumes anonymes. Une base de données paraîtrait vide au démarrage suivant. Contrepartie : un service en `restart: always` repart avec Docker.
-56. **Un arrêt est un enregistrement** de type `down`. Il efface la version en production, et l'échec d'un déploiement suivant ne relance rien : l'utilisateur avait choisi l'arrêt.
-57. **Après un arrêt, l'essai évite l'emplacement que la porte ou le proxy vise encore**, sinon des visiteurs atteindraient une version pas encore testée.
-58. **Le modèle de `tack init` ne se déploie pas tel quel** (`A_REMPLACER`) : des `echo` donnaient l'impression d'un vrai déploiement.
+## Language
 
-## Question ouverte
+59. **tack only speaks English**, since 0.4.0. Statuses, JSON fields and file formats have always been in English, so the history of older versions stays readable; the messages already stored in it remain in French.
 
-- **Rollback depuis un git worktree** au SHA cible, pour que le rollback utilise les fichiers compose de l'ancienne version. Hors MVP. À avancer si les fichiers compose changent souvent.
+## Open question
+
+- **Rollback from a git worktree** at the target SHA, so that the rollback uses the compose files of the old version. Outside the MVP. To be brought forward if the compose files change often.

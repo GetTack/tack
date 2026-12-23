@@ -49,24 +49,24 @@ func (v *validator) compose(spec *ComposeSpec) *Compose {
 			c.File = filepath.Join(v.dir, c.File)
 		}
 		if _, err := os.Stat(c.File); err != nil {
-			v.errorf(p.key("file"), "%s introuvable", c.File)
+			v.errorf(p.key("file"), "%s not found", c.File)
 		}
 	}
 	if len(c.Services) == 0 {
-		v.errorf(p.key("services"), "au moins un service versionné par TACK_TAG est requis")
+		v.errorf(p.key("services"), "at least one service versioned by TACK_TAG is required")
 	}
 	for i, name := range c.Services {
 		switch {
 		case !composeServiceRe.MatchString(name):
-			v.errorf(p.key("services").index(i), "nom de service « %s » invalide", name)
+			v.errorf(p.key("services").index(i), "invalid service name \"%s\"", name)
 		case slices.Index(c.Services, name) != i:
-			v.errorf(p.key("services").index(i), "service « %s » listé deux fois", name)
+			v.errorf(p.key("services").index(i), "service \"%s\" is listed twice", name)
 		}
 	}
 	c.Health = v.expectedState(p.key("health"), c.Health)
 	if spec.KeepImages != nil {
 		if *spec.KeepImages < 1 {
-			v.errorf(p.key("keep_images"), "doit valoir au moins 1")
+			v.errorf(p.key("keep_images"), "must be at least 1")
 		}
 		c.KeepImages = *spec.KeepImages
 	}
@@ -80,7 +80,7 @@ func detectComposeFile(dir string) (string, error) {
 			return path, nil
 		}
 	}
-	return "", fmt.Errorf("aucun fichier compose dans %s (%s) : précisez compose.file", dir, strings.Join(composeFileNames, ", "))
+	return "", fmt.Errorf("no compose file in %s (%s): set compose.file", dir, strings.Join(composeFileNames, ", "))
 }
 
 // usesDocker renvoie le champ qui rend Docker nécessaire, ou nil.
@@ -145,19 +145,19 @@ func (v *validator) checkComposeFile(ctx context.Context, p *Project) {
 		at := fieldPath{"compose", "services"}.index(i)
 		svc, ok := cfg.Services[name]
 		if !ok {
-			v.errorf(at, "service « %s » absent de %s", name, file)
+			v.errorf(at, "service \"%s\" is not in %s", name, file)
 			continue
 		}
 		repo, ok := strings.CutSuffix(svc.Image, ":"+tagSentinel)
 		if !ok {
-			v.errorf(at, "l'image du service %s (« %s ») n'a pas ${TACK_TAG} pour tag, le rollback serait impossible : écrivez par exemple image: %s-%s:${TACK_TAG:-dev}", name, svc.Image, p.Name, name)
+			v.errorf(at, "the image of service %s (\"%s\") is not tagged with ${TACK_TAG}, so rollback would be impossible: write for example image: %s-%s:${TACK_TAG:-dev}", name, svc.Image, p.Name, name)
 			continue
 		}
 		if !slices.Contains(c.Repositories, repo) {
 			c.Repositories = append(c.Repositories, repo)
 		}
 		if c.Health == StateHealthy && !svc.HasHealthcheck() {
-			v.errorf(at, "health: healthy, mais le service %s n'a pas de healthcheck dans %s (un HEALTHCHECK du Dockerfile n'est pas détecté) : déclarez-le, ou utilisez health: running", name, file)
+			v.errorf(at, "health: healthy, but service %s has no healthcheck in %s (a HEALTHCHECK in the Dockerfile is not detected): declare one, or use health: running", name, file)
 		}
 	}
 }

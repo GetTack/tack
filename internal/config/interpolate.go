@@ -14,7 +14,7 @@ type UnknownVarError struct {
 }
 
 func (e *UnknownVarError) Error() string {
-	return fmt.Sprintf("variable inconnue ${%s}", e.Name)
+	return fmt.Sprintf("unknown variable ${%s}", e.Name)
 }
 
 // Interpolate remplace ${VAR} par sa valeur et $$ par un $ littéral. Un $
@@ -39,11 +39,11 @@ func Interpolate(s string, lookup func(string) (string, bool)) (string, error) {
 		case '{':
 			end := strings.IndexByte(s[i+2:], '}')
 			if end < 0 {
-				return "", fmt.Errorf("« ${ » sans « } » fermante dans « %s »", s)
+				return "", fmt.Errorf("\"${\" without a closing \"}\" in \"%s\"", s)
 			}
 			name := s[i+2 : i+2+end]
 			if !varNameRe.MatchString(name) {
-				return "", fmt.Errorf("nom de variable invalide « ${%s} »", name)
+				return "", fmt.Errorf("invalid variable name \"${%s}\"", name)
 			}
 			value, ok := lookup(name)
 			if !ok {

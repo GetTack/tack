@@ -127,7 +127,7 @@ func (v *validator) release(spec *ReleaseSpec) *Release {
 	r := &Release{Start: spec.Start, Switch: spec.Switch, Stop: spec.Stop, Watch: defaultWatch, WatchFailures: defaultWatchFailures}
 	for _, f := range []struct{ name, value string }{{"start", spec.Start}, {"stop", spec.Stop}} {
 		if f.value == "" {
-			v.errorf(p.key(f.name), "requis")
+			v.errorf(p.key(f.name), "required")
 		}
 	}
 	if spec.Watch != nil {
@@ -135,31 +135,31 @@ func (v *validator) release(spec *ReleaseSpec) *Release {
 	}
 	if spec.WatchFailures != nil {
 		if *spec.WatchFailures < 1 {
-			v.errorf(p.key("watch_failures"), "doit valoir au moins 1")
+			v.errorf(p.key("watch_failures"), "must be at least 1")
 		}
 		r.WatchFailures = *spec.WatchFailures
 	}
 	r.Ports = v.releasePorts(p.key("ports"), spec.Ports)
 	switch {
 	case spec.Door != nil && spec.Switch != "":
-		v.errorf(p.key("switch"), "interdit avec door : la porte fait la bascule")
+		v.errorf(p.key("switch"), "not allowed with door: the door does the switch")
 	case spec.Door == nil && spec.Switch == "":
-		v.errorf(p, "door ou switch est requis : l'un des deux fait la bascule")
+		v.errorf(p, "door or switch is required: one of them does the switch")
 	case spec.Door != nil:
 		if len(spec.Ports) == 0 {
-			v.errorf(p.key("ports"), "requis avec door (ex. [3001, 3002])")
+			v.errorf(p.key("ports"), "required with door (e.g. [3001, 3002])")
 		}
 		r.Door = v.door(p.key("door"), *spec.Door, spec.Ports)
 	}
 	if spec.Check == nil {
-		v.errorf(p.key("check"), "requis : sans lui, tack ne peut pas savoir si l'essai est réussi")
+		v.errorf(p.key("check"), "required: without it, tack cannot tell whether the trial succeeded")
 		return r
 	}
 	r.Check = v.releaseCheck(p.key("check"), *spec.Check, r)
 	r.LiveCheck = r.Check
 	if spec.LiveCheck != nil {
 		if spec.LiveCheck.Retries != nil {
-			v.warnf(p.key("live_check").key("retries"), "ignoré pendant la surveillance : utilisez release.watch_failures")
+			v.warnf(p.key("live_check").key("retries"), "ignored during the watch: use release.watch_failures")
 		}
 		r.LiveCheck = v.releaseCheck(p.key("live_check"), *spec.LiveCheck, r)
 	}
@@ -171,12 +171,12 @@ func (v *validator) releasePorts(p fieldPath, ports []int) map[string]int {
 		return nil
 	}
 	if len(ports) != 2 || ports[0] == ports[1] {
-		v.errorf(p, "deux ports différents sont attendus, un par emplacement (ex. [3001, 3002])")
+		v.errorf(p, "expected two different ports, one per slot (e.g. [3001, 3002])")
 		return nil
 	}
 	for i, port := range ports {
 		if port < 1 || port > 65535 {
-			v.errorf(p.index(i), "entre 1 et 65535")
+			v.errorf(p.index(i), "must be between 1 and 65535")
 		}
 	}
 	return map[string]int{SlotA: ports[0], SlotB: ports[1]}
@@ -187,18 +187,18 @@ func (v *validator) door(p fieldPath, d DoorSpec, ports []int) *DoorSpec {
 	n, convErr := strconv.Atoi(port)
 	switch {
 	case err != nil || convErr != nil || n < 1 || n > 65535:
-		v.errorf(p.key("listen"), "adresse attendue sous la forme hôte:port (ex. 127.0.0.1:3000)")
+		v.errorf(p.key("listen"), "expected an address like host:port (e.g. 127.0.0.1:3000)")
 	case slices.Contains(ports, n):
-		v.errorf(p.key("listen"), "le port %d est déjà celui d'un emplacement", n)
+		v.errorf(p.key("listen"), "port %d is already used by a slot", n)
 	}
 	if len(d.Protocols) == 0 {
 		d.Protocols = []string{"tcp"}
 	}
 	for i, protocol := range d.Protocols {
 		if protocol != "tcp" && protocol != "udp" {
-			v.errorf(p.key("protocols").index(i), "« %s » invalide (tcp ou udp)", protocol)
+			v.errorf(p.key("protocols").index(i), "invalid value \"%s\" (tcp or udp)", protocol)
 		} else if slices.Index(d.Protocols, protocol) != i {
-			v.errorf(p.key("protocols").index(i), "« %s » listé deux fois", protocol)
+			v.errorf(p.key("protocols").index(i), "\"%s\" is listed twice", protocol)
 		}
 	}
 	return &d
@@ -208,7 +208,7 @@ func (v *validator) door(p fieldPath, d DoorSpec, ports []int) *DoorSpec {
 // Sans port, un check tcp vise celui de l'emplacement.
 func (v *validator) releaseCheck(p fieldPath, spec CheckSpec, r *Release) Check {
 	if spec.Compose != nil {
-		v.errorf(p.key("compose"), "indisponible dans release, où chaque emplacement est un projet compose distinct : utilisez http, tcp, container ou command")
+		v.errorf(p.key("compose"), "not available in release, where each slot is a separate compose project: use http, tcp, container or command")
 		return Check{}
 	}
 	v.slotVars = []string{VarSlot}
@@ -222,11 +222,11 @@ func (v *validator) releaseCheck(p fieldPath, spec CheckSpec, r *Release) Check 
 // expandRelease remplace « uses: release » par ses étapes.
 func (v *validator) expandRelease(p fieldPath, spec StepSpec, r *Release) []Step {
 	if r == nil {
-		v.errorf(p.key("uses"), "release demande une section release")
+		v.errorf(p.key("uses"), "release needs a release section")
 		return nil
 	}
 	if spec.Name != "" || spec.Run != "" || spec.Workdir != "" || spec.Env != nil || spec.Check != nil || spec.OnFail != "" || spec.Reversible != nil {
-		v.errorf(p, "seul timeout peut accompagner uses: release")
+		v.errorf(p, "only timeout can be set next to uses: release")
 	}
 	return r.steps(v.dir, durationOr(spec.Timeout, defaultStepTimeout))
 }
@@ -239,11 +239,11 @@ func (v *validator) checkReleaseOrder(f *File, p *Project) {
 		return
 	}
 	if f.Rollback != nil {
-		v.errorf(fieldPath{"rollback"}, "interdit avec release, qui fournit son propre retour en arrière")
+		v.errorf(fieldPath{"rollback"}, "not allowed with release, which provides its own rollback")
 	}
 	position := slices.IndexFunc(f.Steps, func(s StepSpec) bool { return s.Uses == UsesRelease })
 	if position < 0 {
-		v.errorf(fieldPath{"release"}, "section inutilisée : ajoutez « - uses: release » dans steps")
+		v.errorf(fieldPath{"release"}, "unused section: add \"- uses: release\" to steps")
 		return
 	}
 	for _, s := range p.Steps {
@@ -251,11 +251,11 @@ func (v *validator) checkReleaseOrder(f *File, p *Project) {
 		switch {
 		case s.index == position:
 		case f.Steps[s.index].Uses == UsesRelease:
-			v.errorf(at.key("uses"), "release ne peut être utilisé qu'une fois")
+			v.errorf(at.key("uses"), "release can only be used once")
 		case s.Activates():
-			v.errorf(at, "avec release, aucune autre étape ne peut activer la version (on_fail: rollback, compose/up)")
+			v.errorf(at, "with release, no other step can activate the version (on_fail: rollback, compose/up)")
 		case s.index > position && s.OnFail != OnFailContinue:
-			v.errorf(at.key("on_fail"), "doit valoir continue après release : la nouvelle version est déjà en production")
+			v.errorf(at.key("on_fail"), "must be continue after release: the new version is already live")
 		}
 	}
 }

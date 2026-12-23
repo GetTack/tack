@@ -23,7 +23,7 @@ func (p *Project) Listeners() []Listener {
 		return nil
 	}
 	if r := p.Config.Release; r != nil && r.Door != nil {
-		return []Listener{{Address: r.Door.Listen, Owner: "porte"}}
+		return []Listener{{Address: r.Door.Listen, Owner: "door"}}
 	}
 	if p.Containers == nil {
 		return nil

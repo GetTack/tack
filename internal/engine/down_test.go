@@ -30,7 +30,7 @@ func (h *harness) down() int {
 
 func TestDownStopsTheLiveVersion(t *testing.T) {
 	h := newHarness(t, downYML, nil)
-	if code := h.down(); code != engine.ExitFailed || !strings.Contains(h.console.String(), "jamais été déployé") {
+	if code := h.down(); code != engine.ExitFailed || !strings.Contains(h.console.String(), "never deployed") {
 		t.Errorf("avant tout déploiement : code %d\n%s", code, h.console.String())
 	}
 	h.deploy()
@@ -41,7 +41,7 @@ func TestDownStopsTheLiveVersion(t *testing.T) {
 	if tag, _ := state.LiveVersion(h.records()); tag != "" {
 		t.Errorf("%s est encore donnée en ligne", tag)
 	}
-	if code := h.down(); code != engine.ExitSucceeded || len(h.records()) != 2 || !strings.Contains(h.console.String(), "déjà arrêté") {
+	if code := h.down(); code != engine.ExitSucceeded || len(h.records()) != 2 || !strings.Contains(h.console.String(), "already stopped") {
 		t.Errorf("second arrêt : code %d, %d enregistrements", code, len(h.records()))
 	}
 	h.assertStatus(h.deploy(), engine.ExitSucceeded, state.StatusSucceeded, "")

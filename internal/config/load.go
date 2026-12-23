@@ -32,10 +32,10 @@ func Load(path string, opts Options) (*Project, []Issue, error) {
 	}
 	data, err := os.ReadFile(abs)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, fmt.Errorf("%s introuvable : lancez tack depuis le dossier du projet, ou créez le fichier avec tack init", path)
+		return nil, nil, fmt.Errorf("%s not found: run tack from the project directory, or create the file with tack init", path)
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("lecture de %s : %w", path, err)
+		return nil, nil, fmt.Errorf("reading %s: %w", path, err)
 	}
 	file, root, issues := decode(data)
 	if len(issues) > 0 {
@@ -62,7 +62,7 @@ func ReadName(path string) (string, error) {
 		return "", err
 	}
 	if !projectNameRe.MatchString(file.Name) {
-		return "", fmt.Errorf("%s : nom de projet « %s » invalide", path, file.Name)
+		return "", fmt.Errorf("%s: invalid project name \"%s\"", path, file.Name)
 	}
 	return file.Name, nil
 }
@@ -76,7 +76,7 @@ func decode(data []byte) (*File, *yaml.Node, []Issue) {
 		return nil, nil, decodeIssues(err)
 	}
 	if root.Kind == 0 {
-		return nil, nil, []Issue{{Msg: "fichier vide"}}
+		return nil, nil, []Issue{{Msg: "empty file"}}
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)

@@ -27,10 +27,10 @@ func TestAuthor(t *testing.T) {
 	}{
 		{"compte", Record{TriggeredBy: "jules", Origin: OriginUser, fileOwner: "jules"}, "@jules"},
 		{"ci", Record{TriggeredBy: "deployer", Origin: OriginCI, fileOwner: "deployer"}, "@deployer (ci)"},
-		{"ancien enregistrement", Record{TriggeredBy: "ci", fileOwner: "deployer"}, "ci (non vérifié)"},
-		{"falsifié", Record{TriggeredBy: "jules", Origin: OriginUser, fileOwner: "bob"}, "@jules (⚠ fichier écrit par @bob)"},
-		{"clos par un autre", Record{TriggeredBy: "jules", Origin: OriginUser, RecoveredBy: "bob", fileOwner: "bob"}, "@jules (clos par @bob)"},
-		{"clôture falsifiée", Record{TriggeredBy: "jules", Origin: OriginUser, RecoveredBy: "jules", fileOwner: "bob"}, "@jules (⚠ fichier écrit par @bob)"},
+		{"ancien enregistrement", Record{TriggeredBy: "ci", fileOwner: "deployer"}, "ci (unverified)"},
+		{"falsifié", Record{TriggeredBy: "jules", Origin: OriginUser, fileOwner: "bob"}, "@jules (⚠ file written by @bob)"},
+		{"clos par un autre", Record{TriggeredBy: "jules", Origin: OriginUser, RecoveredBy: "bob", fileOwner: "bob"}, "@jules (closed by @bob)"},
+		{"clôture falsifiée", Record{TriggeredBy: "jules", Origin: OriginUser, RecoveredBy: "jules", fileOwner: "bob"}, "@jules (⚠ file written by @bob)"},
 		{"pas encore écrit", Record{TriggeredBy: "jules", Origin: OriginUser}, "@jules"},
 	}
 	for _, c := range cases {
@@ -60,8 +60,8 @@ func TestHistoryRevealsWhoWroteARecord(t *testing.T) {
 	}
 	for id, want := range map[string]string{
 		"1": "@" + me,
-		"2": "@someone-else (⚠ fichier écrit par @" + me + ")",
-		"3": "@someone-else (clos par @" + me + ")",
+		"2": "@someone-else (⚠ file written by @" + me + ")",
+		"3": "@someone-else (closed by @" + me + ")",
 	} {
 		r, err := s.Load(id)
 		if err != nil {

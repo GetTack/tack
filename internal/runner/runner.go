@@ -40,9 +40,9 @@ type ExitError struct {
 
 func (e *ExitError) Error() string {
 	if e.Code < 0 {
-		return "tué par un signal"
+		return "killed by a signal"
 	}
-	return fmt.Sprintf("code de sortie %d", e.Code)
+	return fmt.Sprintf("exit code %d", e.Code)
 }
 
 // Run exécute c et attend sa fin. Si ctx se termine avant, tout le groupe de
@@ -57,7 +57,7 @@ func Run(ctx context.Context, c Command) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = ioWaitDelay
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("démarrage de /bin/sh : %w", err)
+		return fmt.Errorf("starting /bin/sh: %w", err)
 	}
 	var waitErr error
 	done := make(chan struct{})

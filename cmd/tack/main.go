@@ -22,41 +22,40 @@ import (
 // version est fixée à la compilation : -ldflags "-X main.version=0.1.0".
 var version = "dev"
 
-const usage = `tack déploie un projet décrit par tack.yml.
+const usage = `tack deploys a project described by tack.yml.
 
-Utilisation :
-  tack                       ouvre l'interface : projets, logs, déploiement, retour
-  tack deploy [options]      déploie le commit courant
-  tack plan                  simule le déploiement, sans rien exécuter
-  tack validate              valide tack.yml et env_file
-  tack init                  génère un tack.yml
-  tack rollback [id|sha]     revient à une version déployée avec succès
-  tack down                  arrête ce que le projet a déployé
-  tack list [--scan DOSSIER] projets du serveur, avec leur version et leurs conteneurs
-  tack status                version en production, dernier déploiement, verrou
-  tack history [-n N]        liste des déploiements
-  tack logs [id]             affiche un log (le dernier par défaut)
-  tack door                  relaie le trafic vers la version en production
-  tack notify test           envoie un message de test à chaque canal
-  tack version               affiche la version
-  tack update [--check]      installe la dernière version, ou dit si elle existe
-  tack uninstall [--purge]   désinstalle tack
+Usage:
+  tack                       opens the interface: projects, logs, deploy, rollback
+  tack deploy [options]      deploys the current commit
+  tack plan                  simulates the deployment, without running anything
+  tack validate              checks tack.yml and env_file
+  tack init                  generates a tack.yml
+  tack rollback [id|sha]     goes back to a version that was deployed successfully
+  tack down                  stops what the project deployed
+  tack list [--scan DIR]     projects on this server, with their version and containers
+  tack status                live version, last deployment, lock
+  tack history [-n N]        lists the deployments
+  tack logs [id]             prints a log (the latest by default)
+  tack door                  relays traffic to the live version
+  tack notify test           sends a test message to each channel
+  tack version               prints the version
+  tack update [--check]      installs the latest version, or says whether there is one
+  tack uninstall [--purge]   uninstalls tack
 
-Options :
-  -f, --file FICHIER   configuration (défaut : tack.yml)
-  --pull               fetch + merge --ff-only de git.branch avant de déployer
-  --allow-dirty        accepte des fichiers suivis modifiés
-  --wait DURÉE         attend la libération du verrou (ex. 5m)
-  --no-notify          n'envoie aucune notification
-  --allow-root         exécute en root sans attendre ; requis pour door
-  -v                   affiche toute la sortie des commandes (par défaut en CI)
-  -y, --yes            ne demande pas de confirmation
-  -n N                 nombre de déploiements listés (history)
-  --scan DOSSIER       ajoute les projets jamais déployés de ce dossier (list)
+Options:
+  -f, --file FILE      configuration (default: tack.yml)
+  --pull               fetch + merge --ff-only of git.branch before deploying
+  --allow-dirty        accepts modified tracked files
+  --wait DURATION      waits for the lock to be released (e.g. 5m)
+  --no-notify          sends no notification
+  --allow-root         runs as root without waiting; required for door
+  -v                   prints all command output (default in CI)
+  -y, --yes            does not ask for confirmation
+  -n N                 number of deployments listed (history)
+  --scan DIR           adds the projects of this directory never deployed (list)
 
-Codes de sortie : 0 succès · 1 échec · 2 rollback effectué · 3 rollback en
-échec · 4 configuration invalide · 5 verrou détenu · 6 interrompu · 10 erreur
-interne.
+Exit codes: 0 success · 1 failure · 2 rolled back · 3 rollback failed ·
+4 invalid configuration · 5 lock held · 6 interrupted · 10 internal error.
 `
 
 var commands = []string{"deploy", "list", "plan", "validate", "init", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
@@ -124,18 +123,18 @@ func cmdNone(args []string, open func(allowRoot bool) error, stdout, stderr io.W
 	allowRoot := len(args) == 1 && args[0] == "--allow-root"
 	if len(args) > 0 && !allowRoot {
 		if !strings.HasPrefix(args[0], "-") {
-			fmt.Fprintf(stderr, "tack : commande inconnue « %s » (voir tack help)\n", args[0])
+			fmt.Fprintf(stderr, "tack: unknown command \"%s\" (see tack help)\n", args[0])
 			return engine.ExitConfig
 		}
-		fmt.Fprintf(stderr, "tack : commande manquante. Pour déployer : tack deploy %s\n", strings.Join(args, " "))
+		fmt.Fprintf(stderr, "tack: missing command. To deploy: tack deploy %s\n", strings.Join(args, " "))
 		return engine.ExitConfig
 	}
 	if open == nil {
-		fmt.Fprintln(stderr, "tack : commande manquante. Pour déployer : tack deploy (voir tack help)")
+		fmt.Fprintln(stderr, "tack: missing command. To deploy: tack deploy (see tack help)")
 		return engine.ExitConfig
 	}
 	if err := open(allowRoot); err != nil {
-		fmt.Fprintf(stderr, "tack : %v\n", err)
+		fmt.Fprintf(stderr, "tack: %v\n", err)
 		return engine.ExitInternal
 	}
 	return 0
@@ -193,7 +192,7 @@ func (f *flags) parse(args []string, maxArgs int, stdout, stderr io.Writer) (pos
 			return nil, 0, false
 		}
 		if err != nil {
-			fmt.Fprintf(stderr, "tack : %v (voir tack help)\n", err)
+			fmt.Fprintf(stderr, "tack: %v (see tack help)\n", err)
 			return nil, engine.ExitConfig, false
 		}
 		if f.NArg() == 0 {
@@ -203,7 +202,7 @@ func (f *flags) parse(args []string, maxArgs int, stdout, stderr io.Writer) (pos
 		args = f.Args()[1:]
 	}
 	if len(positional) > maxArgs {
-		fmt.Fprintf(stderr, "tack : argument inattendu « %s » (voir tack help)\n", positional[maxArgs])
+		fmt.Fprintf(stderr, "tack: unexpected argument \"%s\" (see tack help)\n", positional[maxArgs])
 		return nil, engine.ExitConfig, false
 	}
 	return positional, 0, true
@@ -237,7 +236,7 @@ func isTerminal(f *os.File) bool {
 // confirm pose une question oui/non sur le terminal. Il renvoie false si
 // ctx se termine avant la réponse.
 func confirm(ctx context.Context, out io.Writer, question string) bool {
-	fmt.Fprintf(out, "%s [o/N] ", question)
+	fmt.Fprintf(out, "%s [y/N] ", question)
 	answer := make(chan string, 1)
 	go func() {
 		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
@@ -245,7 +244,7 @@ func confirm(ctx context.Context, out io.Writer, question string) bool {
 	}()
 	select {
 	case a := <-answer:
-		return a == "o" || a == "oui" || a == "y" || a == "yes"
+		return a == "y" || a == "yes"
 	case <-ctx.Done():
 		fmt.Fprintln(out)
 		return false

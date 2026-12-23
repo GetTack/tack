@@ -34,32 +34,32 @@ func (m *model) drawLogs(c *canvas) {
 	x := c.put(2, 2, cut(r.Tag, 20), bold)
 	x = c.put(x+2, 2, sign+" ", s)
 	x = c.put(x, 2, word+", "+formatDate(r.StartedAt, m.now)+", ", plain)
-	position := fmt.Sprintf("%d sur %d", m.logIndex+1, len(records))
+	position := fmt.Sprintf("%d of %d", m.logIndex+1, len(records))
 	putAuthor(c, x, 2, c.w-x-width(position)-4, r)
 	c.right(2, position, dim)
 	if m.filter != "" {
 		x = c.put(2, 3, "/ ", blue)
 		c.put(x, 3, m.filter, plain)
 	} else if m.log.truncated {
-		c.put(2, 3, "début du log omis : tack logs l'affiche en entier", dim)
+		c.put(2, 3, "start of the log left out: tack logs prints all of it", dim)
 	}
 
 	lines := m.shownLines()
 	switch {
 	case m.log.id != r.ID:
-		c.put(2, 5, "lecture du log", dim)
+		c.put(2, 5, "reading the log", dim)
 	case m.log.err != nil:
 		c.put(2, 5, cut(m.log.err.Error(), c.w-4), warn)
 	case len(lines) == 0 && m.filter != "":
-		c.put(2, 5, cut("aucune ligne ne contient « "+m.filter+" »", c.w-4), dim)
+		c.put(2, 5, cut("no line contains \""+m.filter+"\"", c.w-4), dim)
 	case len(lines) == 0:
-		c.put(2, 5, "log vide", dim)
+		c.put(2, 5, "empty log", dim)
 	default:
 		first := min(m.scroll, m.maxScroll())
 		drawLogLines(c, lines[first:min(len(lines), first+m.logRoom())], 5, c.w-2)
 	}
 	if m.input == nil {
-		drawKeys(c, hint{"↑↓", "défiler"}, hint{"←→", "autre déploiement"}, hint{"/", "filtrer"}, hint{"Échap", "retour"}, hint{"?", "aide"})
+		drawKeys(c, hint{"↑↓", "scroll"}, hint{"←→", "other deployment"}, hint{"/", "filter"}, hint{"Esc", "back"}, hint{"?", "help"})
 	}
 }
 
@@ -83,7 +83,7 @@ func lineStyle(l logLine) style {
 	switch ok, isCheck := checkResult(l); {
 	case isCheck && ok, strings.HasPrefix(l.text, "OK "), strings.HasPrefix(l.text, "SUCCEEDED"):
 		return good
-	case isCheck, strings.HasPrefix(l.text, "avertissement"), strings.HasPrefix(l.text, "ROLLED_BACK"):
+	case isCheck, strings.HasPrefix(l.text, "warning"), strings.HasPrefix(l.text, "ROLLED_BACK"):
 		return warn
 	case strings.HasPrefix(l.text, "FAILED"), strings.HasPrefix(l.text, "ROLLBACK_FAILED"), strings.HasPrefix(l.text, "ABORTED"):
 		return bad

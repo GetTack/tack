@@ -3,16 +3,15 @@ package tui
 import (
 	"fmt"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/gettack/tack/internal/inventory"
 	"github.com/gettack/tack/internal/state"
 )
 
-var months = [...]string{"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."}
+var months = [...]string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
 
-// formatDate affiche une date locale courte : « 21 déc. 22:15 », ou « 21 déc.
+// formatDate affiche une date locale courte : « 21 Dec 22:15 », ou « 21 Dec
 // 2025 » si l'année n'est pas celle de now.
 func formatDate(t, now time.Time) string {
 	t = t.Local()
@@ -28,19 +27,19 @@ func formatAge(d time.Duration) string {
 	days := int(d.Hours() / 24)
 	switch {
 	case d < time.Minute:
-		return "quelques secondes"
+		return "a few seconds"
 	case d < time.Hour:
 		return fmt.Sprintf("%d min", int(d.Minutes()))
 	case days < 1:
 		return fmt.Sprintf("%d h", int(d.Hours()))
 	case days < 14:
-		return count(days, "jour")
+		return count(days, "day")
 	case days < 60:
-		return count(days/7, "semaine")
+		return count(days/7, "week")
 	case days < 730:
-		return fmt.Sprintf("%d mois", days/30)
+		return fmt.Sprintf("%d months", days/30)
 	default:
-		return count(days/365, "an")
+		return count(days/365, "year")
 	}
 }
 
@@ -50,7 +49,7 @@ var datedTagRe = regexp.MustCompile(`^\d{8}-\d{6}(-\d+)?$`)
 // porte sa date, que la ligne affiche déjà.
 func shortTag(tag string) string {
 	if datedTagRe.MatchString(tag) {
-		return "sans Git"
+		return "no Git"
 	}
 	return cut(tag, 8)
 }
@@ -61,9 +60,9 @@ func syncStatus(p *inventory.Project) string {
 	case p.AheadKnown:
 		return ""
 	case p.Source.SHA == "":
-		return "sans Git : les changements ne sont pas suivis"
+		return "no Git: changes are not tracked"
 	}
-	return "la version en ligne ne vient pas d'un commit"
+	return "the live version does not come from a commit"
 }
 
 func count(n int, noun string) string {
@@ -76,16 +75,16 @@ func count(n int, noun string) string {
 func formatBytes(n int64) string {
 	switch {
 	case n >= 1<<30:
-		return strings.Replace(fmt.Sprintf("%.1f Go", float64(n)/(1<<30)), ".", ",", 1)
+		return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
 	case n < 1<<20:
-		return "< 1 Mo"
+		return "< 1 MB"
 	default:
-		return fmt.Sprintf("%d Mo", n>>20)
+		return fmt.Sprintf("%d MB", n>>20)
 	}
 }
 
 func formatCPU(percent float64) string {
-	return strings.Replace(fmt.Sprintf("%.1f %%", percent), ".", ",", 1)
+	return fmt.Sprintf("%.1f%%", percent)
 }
 
 // outcome décrit l'état d'un déploiement : signe, mot et style.
@@ -93,37 +92,37 @@ func outcome(r *state.Record) (sign, word string, s style) {
 	if r.Kind == state.KindDown {
 		switch r.Status {
 		case state.StatusSucceeded:
-			return "○", "arrêté", dim
+			return "○", "stopped", dim
 		case state.StatusFailed:
-			return "✗", "arrêt raté", bad
+			return "✗", "stop failed", bad
 		}
 	}
 	switch r.Status {
 	case state.StatusSucceeded:
 		if r.Kind == state.KindRollback {
-			return "↺", "retour manuel", good
+			return "↺", "manual rollback", good
 		}
-		return "●", "réussi", good
+		return "●", "succeeded", good
 	case state.StatusRolledBack:
-		return "↺", "revenu en arrière", warn
+		return "↺", "rolled back", warn
 	case state.StatusRollbackFailed:
-		return "✗", "retour raté", bad
+		return "✗", "rollback failed", bad
 	case state.StatusFailed:
-		return "✗", "échec", bad
+		return "✗", "failed", bad
 	case state.StatusAborted:
-		return "✗", "interrompu", warn
+		return "✗", "interrupted", warn
 	}
 	if !r.Running() {
-		return "!", "processus disparu", warn
+		return "!", "process gone", warn
 	}
-	return "◌", "en cours", blue
+	return "◌", "running", blue
 }
 
 // putAuthor écrit qui a lancé r. La couleur, le @ et la mention (ci) disent
 // la même chose ; un auteur que le fichier contredit est en rouge.
 func putAuthor(c *canvas, x, y, room int, r *state.Record) int {
 	if writer := r.UnexpectedWriter(); writer != "" {
-		return c.put(x, y, cut("⚠ écrit par @"+writer, room), bad)
+		return c.put(x, y, cut("⚠ written by @"+writer, room), bad)
 	}
 	s := plain
 	switch r.Origin {

@@ -31,7 +31,7 @@ func loadHistory(file string, stdout io.Writer) (*config.Project, *state.Store, 
 	store := state.New(state.Root(), p.Name)
 	records, err := store.List()
 	if err != nil {
-		fmt.Fprintf(stdout, "✗ historique illisible : %v\n", err)
+		fmt.Fprintf(stdout, "✗ cannot read the history: %v\n", err)
 		return nil, nil, nil, engine.ExitInternal
 	}
 	return p, store, records, 0
@@ -49,34 +49,34 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintln(stdout, p.Name)
 	liveTag, liveID := state.LiveVersion(records)
 	if stopped := state.Stopped(records); stopped != nil {
-		fmt.Fprintf(stdout, "  en prod    aucune version (projet arrêté le %s)\n", formatTime(stopped.StartedAt))
+		fmt.Fprintf(stdout, "  live       no version (project stopped on %s)\n", formatTime(stopped.StartedAt))
 	} else if liveTag == "" {
-		fmt.Fprintln(stdout, "  en prod    aucune version (aucun déploiement réussi)")
+		fmt.Fprintln(stdout, "  live       no version (no successful deployment)")
 	} else {
 		live := state.Find(records, liveID)
 		when := ""
 		if live != nil {
-			when = " du " + formatTime(live.StartedAt)
+			when = " from " + formatTime(live.StartedAt)
 		}
-		fmt.Fprintf(stdout, "  en prod    %s · deploy %s%s\n", liveTag, liveID, when)
+		fmt.Fprintf(stdout, "  live       %s · deploy %s%s\n", liveTag, liveID, when)
 	}
 	if p.Release != nil {
 		printRelease(stdout, p.Release, store, records)
 	}
 	if len(records) == 0 {
-		fmt.Fprintln(stdout, "  dernier    aucun déploiement")
+		fmt.Fprintln(stdout, "  last       no deployment")
 		return 0
 	}
 	last := records[0]
-	fmt.Fprintf(stdout, "  dernier    %s · %s %s%s · %s · par %s\n",
+	fmt.Fprintf(stdout, "  last       %s · %s %s%s · %s · by %s\n",
 		last.ID, last.Kind, last.Status, reasonSuffix(last.Reason), formatTime(last.StartedAt), last.Author())
 	switch {
 	case state.IsFinal(last.Status):
-		fmt.Fprintln(stdout, "  verrou     libre")
+		fmt.Fprintln(stdout, "  lock       free")
 	case last.Running():
-		fmt.Fprintf(stdout, "  en cours   %s (pid %d)\n", last.Status, last.PID)
+		fmt.Fprintf(stdout, "  running    %s (pid %d)\n", last.Status, last.PID)
 	default:
-		fmt.Fprintf(stdout, "  orphelin   le processus %d a disparu : le prochain tack deploy marquera %s ABORTED\n", last.PID, last.ID)
+		fmt.Fprintf(stdout, "  orphaned   process %d is gone: the next tack deploy will mark %s as ABORTED\n", last.PID, last.ID)
 	}
 	return 0
 }
@@ -88,16 +88,16 @@ func printRelease(stdout io.Writer, r *config.Release, store *state.Store, recor
 		if n := r.Ports[slot]; n != 0 {
 			port = fmt.Sprintf(" (port %d)", n)
 		}
-		fmt.Fprintf(stdout, "  actif      emplacement %s%s\n", slot, port)
+		fmt.Fprintf(stdout, "  active     slot %s%s\n", slot, port)
 	}
 	if r.Door == nil {
 		return
 	}
 	if err := door.Check(context.Background(), store.DoorSocket(), r.Door.Listen, r.Door.Protocols); err != nil {
-		fmt.Fprintf(stdout, "  porte      ✗ %v\n", err)
+		fmt.Fprintf(stdout, "  door       ✗ %v\n", err)
 		return
 	}
-	fmt.Fprintf(stdout, "  porte      ouverte sur %s\n", r.Door.Listen)
+	fmt.Fprintf(stdout, "  door       open on %s\n", r.Door.Listen)
 }
 
 func reasonSuffix(reason string) string {
@@ -118,11 +118,11 @@ func cmdHistory(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	if len(records) == 0 {
-		fmt.Fprintln(stdout, "aucun déploiement")
+		fmt.Fprintln(stdout, "no deployments")
 		return 0
 	}
 	w := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "ID\tTYPE\tÉTAT\tTAG\tBRANCHE\tDÉBUT\tDURÉE\tPAR\tCAUSE")
+	fmt.Fprintln(w, "ID\tKIND\tSTATUS\tTAG\tBRANCH\tSTARTED\tDURATION\tBY\tREASON")
 	for _, r := range records[:min(*n, len(records))] {
 		duration := "-"
 		if r.FinishedAt != nil {
@@ -159,19 +159,19 @@ func cmdLogs(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	if len(records) == 0 {
-		fmt.Fprintln(stdout, "aucun déploiement")
+		fmt.Fprintln(stdout, "no deployments")
 		return engine.ExitFailed
 	}
 	rec := records[0]
 	if len(positional) == 1 {
 		if rec = state.Find(records, positional[0]); rec == nil {
-			fmt.Fprintf(stdout, "✗ aucun déploiement ne correspond à « %s » (voir tack history)\n", positional[0])
+			fmt.Fprintf(stdout, "✗ no deployment matches \"%s\" (see tack history)\n", positional[0])
 			return engine.ExitFailed
 		}
 	}
 	log, err := os.Open(store.LogPath(rec.ID))
 	if err != nil {
-		fmt.Fprintf(stdout, "✗ log de %s illisible : %v\n", rec.ID, err)
+		fmt.Fprintf(stdout, "✗ cannot read the log of %s: %v\n", rec.ID, err)
 		return engine.ExitFailed
 	}
 	defer log.Close()

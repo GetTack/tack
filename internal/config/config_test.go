@@ -188,58 +188,58 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 		// (fichier:ligne: champ : message).
 		want string
 	}{
-		{"clé inconnue à la racine", head + "steps: [{name: a, run: x}]\nfoo: 1\n", "tack.yml:4: clé inconnue « foo »"},
-		{"clé inconnue dans une étape", head + "steps:\n  - name: a\n    comand: x\n", "tack.yml:5: clé inconnue « comand »"},
-		{"clé inconnue dans un check", head + "steps:\n  - name: a\n    check:\n      http: {url: http://x, statut: 200}\n", "clé inconnue « statut »"},
+		{"clé inconnue à la racine", head + "steps: [{name: a, run: x}]\nfoo: 1\n", `tack.yml:4: unknown key "foo"`},
+		{"clé inconnue dans une étape", head + "steps:\n  - name: a\n    comand: x\n", `tack.yml:5: unknown key "comand"`},
+		{"clé inconnue dans un check", head + "steps:\n  - name: a\n    check:\n      http: {url: http://x, statut: 200}\n", `unknown key "statut"`},
 		{"syntaxe YAML", head + "steps: [\n", "tack.yml:"},
-		{"clé définie deux fois", head + "name: b\nsteps: [{name: a, run: x}]\n", "définie deux fois"},
-		{"fichier vide", "", "fichier vide"},
-		{"version absente", "name: app\nsteps: [{name: a, run: x}]\n", "version : requis"},
-		{"version inconnue", "version: 2\nname: app\nsteps: [{name: a, run: x}]\n", "tack.yml:1: version : seule la valeur 1"},
-		{"nom invalide", "version: 1\nname: App\nsteps: [{name: a, run: x}]\n", "tack.yml:2: name : « App » invalide"},
-		{"nom trop court", "version: 1\nname: a\nsteps: [{name: a, run: x}]\n", "name : « a » invalide"},
-		{"aucune étape", head + "steps: []\n", "steps : au moins une étape"},
-		{"étape sans nom", head + "steps:\n  - run: x\n", "steps[0].name : requis"},
-		{"nom d'étape invalide", head + "steps:\n  - name: Build\n    run: x\n", "steps[0].name : « Build » invalide"},
-		{"étape vide", head + "steps:\n  - name: a\n", "steps[0] : étape vide"},
-		{"noms dupliqués", head + "steps:\n  - {name: a, run: x}\n  - {name: a, run: y}\n", "tack.yml:5: steps[1].name : nom « a » déjà utilisé"},
-		{"noms dupliqués avec le rollback", head + "steps:\n  - {name: a, run: x, on_fail: rollback}\nrollback:\n  steps:\n    - {name: a, run: y}\n", "rollback.steps[0].name : nom « a » déjà utilisé"},
-		{"on_fail inconnu", head + "steps:\n  - name: a\n    run: x\n    on_fail: retry\n", "tack.yml:6: steps[0].on_fail : « retry » invalide"},
-		{"rollback sans bloc rollback", head + "steps:\n  - name: a\n    run: x\n    on_fail: rollback\n", "steps[0].on_fail : on_fail: rollback demande un bloc rollback"},
-		{"bloc rollback vide", head + "steps: [{name: a, run: x}]\nrollback:\n  steps: []\n", "rollback.steps : au moins une étape"},
-		{"check sans type", head + "steps:\n  - name: a\n    check: {retries: 3}\n", "exactement un type de check est attendu parmi http, tcp, container, compose, command (trouvé : aucun)"},
-		{"check à deux types", head + "steps:\n  - name: a\n    check:\n      tcp: {port: 1}\n      command: {run: x}\n", "(trouvé : tcp, command)"},
-		{"retries nul", head + "steps:\n  - name: a\n    check:\n      tcp: {port: 1}\n      retries: 0\n", "steps[0].check.retries : doit valoir au moins 1"},
-		{"url http absente", head + "steps:\n  - name: a\n    check:\n      http: {status: 200}\n", "steps[0].check.http.url : requis"},
-		{"url http non http", head + "steps:\n  - name: a\n    check:\n      http: {url: ftp://x}\n", "check.http.url : URL invalide"},
-		{"statut http invalide", head + "steps:\n  - name: a\n    check:\n      http: {url: http://x, status: [200, 99]}\n", "check.http.status[1] : statut HTTP 99 invalide"},
-		{"statut http mal typé", head + "steps:\n  - name: a\n    check:\n      http: {url: http://x, status: ok}\n", "statut HTTP invalide « ok »"},
-		{"méthode invalide", head + "steps:\n  - name: a\n    check:\n      http: {url: http://x, method: get}\n", "check.http.method : « get » invalide"},
-		{"port tcp absent", head + "steps:\n  - name: a\n    check:\n      tcp: {host: db}\n", "check.tcp.port : requis"},
-		{"état container inconnu", head + "steps:\n  - name: a\n    check:\n      container: {name: db, state: up}\n", "check.container.state : « up » invalide"},
-		{"commande de check absente", head + "steps:\n  - name: a\n    check:\n      command: {}\n", "check.command.run : requis"},
-		{"variable inconnue", head + "steps:\n  - name: a\n    check:\n      http: {url: \"http://x/${NOPE_TACK_TEST}\"}\n", "variable inconnue ${NOPE_TACK_TEST}"},
-		{"accolade non fermée", head + "steps:\n  - name: a\n    check:\n      http: {url: \"http://x/${TACK_TAG\"}\n", "sans « } » fermante"},
-		{"durée invalide", head + "timeout: 10 minutes\nsteps: [{name: a, run: x}]\n", "tack.yml:3: durée invalide « 10 minutes »"},
-		{"durée négative", head + "steps:\n  - name: a\n    run: x\n    timeout: -1s\n", "durée invalide « -1s »"},
-		{"raccourci inconnu", head + "steps:\n  - uses: compose/start\n", "steps[0].uses : raccourci « compose/start » inconnu"},
-		{"raccourci sans section compose", head + "steps:\n  - uses: compose/build\n", "steps[0].uses : compose/build demande une section compose"},
-		{"compose/rollback hors rollback", head + "compose: {services: [api]}\nsteps:\n  - uses: compose/rollback\n", "compose/rollback est réservé au bloc rollback"},
-		{"compose/up dans le rollback", head + "compose: {services: [api]}\nsteps: [{uses: compose/up}]\nrollback:\n  steps:\n    - uses: compose/up\n", "rollback.steps[0].uses : compose/up est interdit dans le bloc rollback"},
-		{"run avec uses", head + "compose: {services: [api]}\nsteps:\n  - uses: compose/build\n    run: make\n", "steps[0].run : interdit avec uses"},
-		{"compose sans service", head + "compose: {services: []}\nsteps: [{uses: compose/build}]\n", "compose.services : au moins un service"},
-		{"compose sans fichier", "version: 1\nname: app\ncompose: {services: [api], file: nope.yml}\nsteps: [{uses: compose/build}]\n", "compose.file : "},
-		{"health inconnu", head + "compose: {services: [api], health: ready}\nsteps: [{uses: compose/build}]\n", "compose.health : « ready » invalide"},
-		{"branche git en option", head + "git: {branch: --upload-pack=x}\nsteps: [{name: a, run: x}]\n", "git.branch : « --upload-pack=x » invalide"},
-		{"history.keep nul", head + "history: {keep: 0}\nsteps: [{name: a, run: x}]\n", "history.keep : doit valoir au moins 1"},
-		{"env_file relatif", head + "env_file: secrets.env\nsteps: [{name: a, run: x}]\n", "env_file : doit être un chemin absolu"},
-		{"env_file absent", head + "env_file: /nonexistent/tack.env\nsteps: [{name: a, run: x}]\n", "env_file : /nonexistent/tack.env introuvable"},
-		{"env_file lisible par tous", head + "env_file: " + worldReadable + "\nsteps: [{name: a, run: x}]\n", "lisible par tous : chmod 640"},
-		{"type de canal inconnu", head + "steps: [{name: a, run: x}]\nnotify:\n  channels:\n    - type: email\n", "notify.channels[0].type : « email » inconnu"},
-		{"canal sans url", head + "steps: [{name: a, run: x}]\nnotify:\n  channels:\n    - type: discord\n", "notify.channels[0].url : requis pour un canal discord"},
-		{"champ hors type de canal", head + "steps: [{name: a, run: x}]\nnotify:\n  channels:\n    - {type: telegram, bot_token: b, chat_id: c, url: \"http://x\"}\n", "notify.channels[0].url : ne s'applique pas à un canal telegram"},
-		{"événement inconnu", head + "steps: [{name: a, run: x}]\nnotify:\n  on: [done]\n  channels:\n    - {type: ntfy, topic: t}\n", "notify.on[0] : événement « done » inconnu"},
-		{"notify sans canal", head + "steps: [{name: a, run: x}]\nnotify:\n  on: [failed]\n", "notify.channels : au moins un canal"},
+		{"clé définie deux fois", head + "name: b\nsteps: [{name: a, run: x}]\n", "is set twice"},
+		{"fichier vide", "", "empty file"},
+		{"version absente", "name: app\nsteps: [{name: a, run: x}]\n", "version: required"},
+		{"version inconnue", "version: 2\nname: app\nsteps: [{name: a, run: x}]\n", "tack.yml:1: version: only the value 1"},
+		{"nom invalide", "version: 1\nname: App\nsteps: [{name: a, run: x}]\n", `tack.yml:2: name: invalid value "App"`},
+		{"nom trop court", "version: 1\nname: a\nsteps: [{name: a, run: x}]\n", `name: invalid value "a"`},
+		{"aucune étape", head + "steps: []\n", "steps: at least one step"},
+		{"étape sans nom", head + "steps:\n  - run: x\n", "steps[0].name: required"},
+		{"nom d'étape invalide", head + "steps:\n  - name: Build\n    run: x\n", `steps[0].name: invalid value "Build"`},
+		{"étape vide", head + "steps:\n  - name: a\n", "steps[0]: empty step"},
+		{"noms dupliqués", head + "steps:\n  - {name: a, run: x}\n  - {name: a, run: y}\n", `tack.yml:5: steps[1].name: name "a" is already used`},
+		{"noms dupliqués avec le rollback", head + "steps:\n  - {name: a, run: x, on_fail: rollback}\nrollback:\n  steps:\n    - {name: a, run: y}\n", `rollback.steps[0].name: name "a" is already used`},
+		{"on_fail inconnu", head + "steps:\n  - name: a\n    run: x\n    on_fail: retry\n", `tack.yml:6: steps[0].on_fail: invalid value "retry"`},
+		{"rollback sans bloc rollback", head + "steps:\n  - name: a\n    run: x\n    on_fail: rollback\n", "steps[0].on_fail: on_fail: rollback needs a rollback block"},
+		{"bloc rollback vide", head + "steps: [{name: a, run: x}]\nrollback:\n  steps: []\n", "rollback.steps: at least one step"},
+		{"check sans type", head + "steps:\n  - name: a\n    check: {retries: 3}\n", "expected exactly one check type among http, tcp, container, compose, command (found: none)"},
+		{"check à deux types", head + "steps:\n  - name: a\n    check:\n      tcp: {port: 1}\n      command: {run: x}\n", "(found: tcp, command)"},
+		{"retries nul", head + "steps:\n  - name: a\n    check:\n      tcp: {port: 1}\n      retries: 0\n", "steps[0].check.retries: must be at least 1"},
+		{"url http absente", head + "steps:\n  - name: a\n    check:\n      http: {status: 200}\n", "steps[0].check.http.url: required"},
+		{"url http non http", head + "steps:\n  - name: a\n    check:\n      http: {url: ftp://x}\n", "check.http.url: invalid URL"},
+		{"statut http invalide", head + "steps:\n  - name: a\n    check:\n      http: {url: http://x, status: [200, 99]}\n", "check.http.status[1]: invalid HTTP status 99"},
+		{"statut http mal typé", head + "steps:\n  - name: a\n    check:\n      http: {url: http://x, status: ok}\n", `invalid HTTP status "ok"`},
+		{"méthode invalide", head + "steps:\n  - name: a\n    check:\n      http: {url: http://x, method: get}\n", `check.http.method: invalid value "get"`},
+		{"port tcp absent", head + "steps:\n  - name: a\n    check:\n      tcp: {host: db}\n", "check.tcp.port: required"},
+		{"état container inconnu", head + "steps:\n  - name: a\n    check:\n      container: {name: db, state: up}\n", `check.container.state: invalid value "up"`},
+		{"commande de check absente", head + "steps:\n  - name: a\n    check:\n      command: {}\n", "check.command.run: required"},
+		{"variable inconnue", head + "steps:\n  - name: a\n    check:\n      http: {url: \"http://x/${NOPE_TACK_TEST}\"}\n", "unknown variable ${NOPE_TACK_TEST}"},
+		{"accolade non fermée", head + "steps:\n  - name: a\n    check:\n      http: {url: \"http://x/${TACK_TAG\"}\n", `without a closing "}"`},
+		{"durée invalide", head + "timeout: 10 minutes\nsteps: [{name: a, run: x}]\n", `tack.yml:3: invalid duration "10 minutes"`},
+		{"durée négative", head + "steps:\n  - name: a\n    run: x\n    timeout: -1s\n", `invalid duration "-1s"`},
+		{"raccourci inconnu", head + "steps:\n  - uses: compose/start\n", `steps[0].uses: unknown shortcut "compose/start"`},
+		{"raccourci sans section compose", head + "steps:\n  - uses: compose/build\n", "steps[0].uses: compose/build needs a compose section"},
+		{"compose/rollback hors rollback", head + "compose: {services: [api]}\nsteps:\n  - uses: compose/rollback\n", "compose/rollback is reserved for the rollback block"},
+		{"compose/up dans le rollback", head + "compose: {services: [api]}\nsteps: [{uses: compose/up}]\nrollback:\n  steps:\n    - uses: compose/up\n", "rollback.steps[0].uses: compose/up is not allowed in the rollback block"},
+		{"run avec uses", head + "compose: {services: [api]}\nsteps:\n  - uses: compose/build\n    run: make\n", "steps[0].run: not allowed with uses"},
+		{"compose sans service", head + "compose: {services: []}\nsteps: [{uses: compose/build}]\n", "compose.services: at least one service"},
+		{"compose sans fichier", "version: 1\nname: app\ncompose: {services: [api], file: nope.yml}\nsteps: [{uses: compose/build}]\n", "compose.file: nope.yml not found"},
+		{"health inconnu", head + "compose: {services: [api], health: ready}\nsteps: [{uses: compose/build}]\n", `compose.health: invalid value "ready"`},
+		{"branche git en option", head + "git: {branch: --upload-pack=x}\nsteps: [{name: a, run: x}]\n", `git.branch: invalid value "--upload-pack=x"`},
+		{"history.keep nul", head + "history: {keep: 0}\nsteps: [{name: a, run: x}]\n", "history.keep: must be at least 1"},
+		{"env_file relatif", head + "env_file: secrets.env\nsteps: [{name: a, run: x}]\n", "env_file: must be an absolute path"},
+		{"env_file absent", head + "env_file: /nonexistent/tack.env\nsteps: [{name: a, run: x}]\n", "env_file: /nonexistent/tack.env not found"},
+		{"env_file lisible par tous", head + "env_file: " + worldReadable + "\nsteps: [{name: a, run: x}]\n", "readable by everyone: chmod 640"},
+		{"type de canal inconnu", head + "steps: [{name: a, run: x}]\nnotify:\n  channels:\n    - type: email\n", `notify.channels[0].type: unknown value "email"`},
+		{"canal sans url", head + "steps: [{name: a, run: x}]\nnotify:\n  channels:\n    - type: discord\n", "notify.channels[0].url: required for a discord channel"},
+		{"champ hors type de canal", head + "steps: [{name: a, run: x}]\nnotify:\n  channels:\n    - {type: telegram, bot_token: b, chat_id: c, url: \"http://x\"}\n", "notify.channels[0].url: does not apply to a telegram channel"},
+		{"événement inconnu", head + "steps: [{name: a, run: x}]\nnotify:\n  on: [done]\n  channels:\n    - {type: ntfy, topic: t}\n", `notify.on[0]: unknown event "done"`},
+		{"notify sans canal", head + "steps: [{name: a, run: x}]\nnotify:\n  on: [failed]\n", "notify.channels: at least one channel"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -377,7 +377,7 @@ func TestComposeRejectsUnversionedImages(t *testing.T) {
 		"worker": {"image": "app-worker:__tack_tag_check__"}}}`)
 	path := project(t, composeYML, map[string]string{"compose.yml": "services: {}\n"})
 	_, _, err := config.Load(path, config.Options{})
-	if err == nil || !strings.Contains(err.Error(), "compose.services[0] : l'image du service api (« app-api:latest ») n'a pas ${TACK_TAG}") {
+	if err == nil || !strings.Contains(err.Error(), `compose.services[0]: the image of service api ("app-api:latest") is not tagged with ${TACK_TAG}`) {
 		t.Errorf("erreur attendue sur le service non versionné, obtenu : %v", err)
 	}
 }
@@ -388,8 +388,8 @@ func TestComposeRejectsMissingServiceAndHealthcheck(t *testing.T) {
 	path := project(t, strings.Replace(composeYML, "services: [api, worker]", "services: [api, worker]\n  health: healthy", 1),
 		map[string]string{"compose.yml": "services: {}\n"})
 	_, _, err := config.Load(path, config.Options{})
-	if err == nil || !strings.Contains(err.Error(), "le service api n'a pas de healthcheck") ||
-		!strings.Contains(err.Error(), "service « worker » absent de compose.yml") {
+	if err == nil || !strings.Contains(err.Error(), "service api has no healthcheck") ||
+		!strings.Contains(err.Error(), `service "worker" is not in compose.yml`) {
 		t.Errorf("erreurs attendues sur healthcheck et service absent, obtenu : %v", err)
 	}
 }
@@ -399,14 +399,14 @@ func TestDockerChecksRequireComposeV2(t *testing.T) {
 	t.Run("docker absent", func(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())
 		_, _, err := config.Load(project(t, yml, nil), config.Options{})
-		if err == nil || !strings.Contains(err.Error(), "steps[0].check : docker compose v2 introuvable") {
+		if err == nil || !strings.Contains(err.Error(), "steps[0].check: docker compose v2 not found") {
 			t.Errorf("obtenu : %v", err)
 		}
 	})
 	t.Run("compose v1", func(t *testing.T) {
 		testutil.FakeDocker(t, `"compose version --short") echo 1.29.2 ;;`)
 		_, _, err := config.Load(project(t, yml, nil), config.Options{})
-		if err == nil || !strings.Contains(err.Error(), "la version 2 ou plus est requise") {
+		if err == nil || !strings.Contains(err.Error(), "version 2 or later is required") {
 			t.Errorf("obtenu : %v", err)
 		}
 	})
@@ -438,9 +438,9 @@ func TestInterpolate(t *testing.T) {
 		{in: "$${X}", want: "${X}"},
 		{in: "$$$${X}", want: "$${X}"},
 		{in: "$X et 100$", want: "$X et 100$"},
-		{in: "${NOPE}", err: "variable inconnue ${NOPE}"},
-		{in: "${X", err: "sans « } » fermante"},
-		{in: "${1X}", err: "nom de variable invalide"},
+		{in: "${NOPE}", err: "unknown variable ${NOPE}"},
+		{in: "${X", err: `without a closing "}"`},
+		{in: "${1X}", err: "invalid variable name"},
 	}
 	for _, tc := range cases {
 		got, err := config.Interpolate(tc.in, lookup)
@@ -488,10 +488,10 @@ COMMENTED="x" # commentaire
 		t.Errorf("variables lues : %v", env)
 	}
 	for in, msg := range map[string]string{
-		"A=1\nnoequals\n":  "ligne 2 : « = » manquant",
-		"1A=x\n":           "ligne 1 : nom de variable invalide",
-		"A=\"unclosed\n":   "ligne 1 : guillemet fermant",
-		"A=\"x\" trailing": "texte inattendu après le guillemet",
+		"A=1\nnoequals\n":  `line 2: missing "="`,
+		"1A=x\n":           "line 1: invalid variable name",
+		"A=\"unclosed\n":   "line 1: missing closing quote",
+		"A=\"x\" trailing": "unexpected text after the closing quote",
 	} {
 		if _, err := config.ParseEnvFile(strings.NewReader(in)); err == nil || !strings.Contains(err.Error(), msg) {
 			t.Errorf("ParseEnvFile(%q) : erreur %v, attendu « %s »", in, err, msg)

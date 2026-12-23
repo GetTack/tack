@@ -21,7 +21,7 @@ func (m *model) drawHome(c *canvas) {
 	}
 	c.put(x, 0, "┬", edge)
 	c.put(0, c.h-3, "├"+strings.Repeat("─", x-1)+"┴"+strings.Repeat("─", c.w-x-2)+"┤", edge)
-	c.put(x+2, 0, " Projets ", bold)
+	c.put(x+2, 0, " Projects ", bold)
 	p := m.current()
 	if p == nil {
 		m.drawEmptyHome(c, x)
@@ -31,7 +31,7 @@ func (m *model) drawHome(c *canvas) {
 	m.drawList(c, x)
 	m.drawDetail(c, p, x, split)
 	m.drawLower(c, p, x, split)
-	drawKeys(c, hint{"↑↓", "choisir"}, hint{"↵", "ouvrir"}, hint{"←→", "vue du bas"}, hint{"d", "déployer"}, hint{"?", "aide"}, hint{"q", "quitter"}, hint{"s", "chercher"})
+	drawKeys(c, hint{"↑↓", "choose"}, hint{"↵", "open"}, hint{"←→", "bottom view"}, hint{"d", "deploy"}, hint{"?", "help"}, hint{"q", "quit"}, hint{"s", "find"})
 }
 
 func (m *model) drawEmptyHome(c *canvas, x int) {
@@ -39,14 +39,14 @@ func (m *model) drawEmptyHome(c *canvas, x int) {
 	case m.loadErr != nil:
 		c.put(2, 2, cut("! "+m.loadErr.Error(), x-4), warn)
 	case !m.loaded:
-		c.put(2, 2, m.spin()+" lecture des projets", dim)
+		c.put(2, 2, m.spin()+" reading projects", dim)
 	default:
-		c.put(2, 2, "Aucun projet pour l'instant", bold)
-		c.put(2, 4, "s pour chercher des tack.yml dans un dossier,", plain)
-		c.put(2, 5, "ou tack init dans le dépôt d'un projet.", plain)
+		c.put(2, 2, "No projects yet", bold)
+		c.put(2, 4, "s to look for tack.yml files in a directory,", plain)
+		c.put(2, 5, "or tack init in a project's repository.", plain)
 	}
 	drawRelief(c, x+1, 1, c.w-1, c.h-3, m.tick)
-	drawKeys(c, hint{"s", "chercher"}, hint{"?", "aide"}, hint{"q", "quitter"})
+	drawKeys(c, hint{"s", "find"}, hint{"?", "help"}, hint{"q", "quit"})
 }
 
 func (m *model) drawList(c *canvas, x int) {
@@ -69,7 +69,7 @@ func (m *model) drawList(c *canvas, x int) {
 		c.put(x+4, y+1, cut(text, c.w-x-6), ts)
 	}
 	if hidden := len(m.projects) - end; hidden > 0 {
-		c.right(c.h-3, fmt.Sprintf(" %d de plus ↓ ", hidden), dim)
+		c.right(c.h-3, fmt.Sprintf(" %d more ↓ ", hidden), dim)
 	}
 }
 
@@ -90,25 +90,25 @@ func projectSummary(p *inventory.Project) (string, style) {
 	switch {
 	case p.Last != nil && p.Last.Running():
 		if p.Last.Kind == state.KindDown {
-			return "arrêt en cours", blue
+			return "stopping", blue
 		}
-		return "déploiement en cours", blue
+		return "deploying", blue
 	case short != "":
 		return short, warn
 	case state.Stopped(p.Records) != nil:
-		return "arrêté", dim
+		return "stopped", dim
 	case p.LiveTag == "":
-		return "jamais déployé", dim
+		return "never deployed", dim
 	case p.AheadTotal > 0:
-		return count(p.AheadTotal, "commit") + " à déployer", dim
+		return count(p.AheadTotal, "commit") + " to deploy", dim
 	case p.SourceErr != nil:
-		return "état Git inconnu", dim
+		return "unknown Git state", dim
 	case p.Source.SHA == "":
-		return "en ligne", dim
+		return "live", dim
 	case !p.AheadKnown:
-		return "à comparer", dim
+		return "to compare", dim
 	}
-	return "à jour", dim
+	return "up to date", dim
 }
 
 // problem décrit ce qui demande une action, en bref et en entier. Vides si
@@ -117,9 +117,9 @@ func problem(p *inventory.Project) (short, long string) {
 	switch {
 	case len(p.Problems) > 0:
 		// Le chemin complet est déjà affiché : place au message.
-		return "à vérifier", strings.ReplaceAll(p.Problems[0], p.ConfigPath, filepath.Base(p.ConfigPath))
+		return "needs a look", strings.ReplaceAll(p.Problems[0], p.ConfigPath, filepath.Base(p.ConfigPath))
 	case p.DoorErr != nil && p.LiveTag != "":
-		return "porte injoignable", p.DoorErr.Error()
+		return "door unreachable", p.DoorErr.Error()
 	case p.LiveTag != "" && p.Containers != nil && p.Containers.Running < p.Containers.Total:
 		var down []string
 		for _, ct := range p.Containers.List {
@@ -127,7 +127,7 @@ func problem(p *inventory.Project) (short, long string) {
 				down = append(down, ct.Service)
 			}
 		}
-		return count(len(down), "conteneur") + " en défaut", "en défaut : " + strings.Join(down, ", ")
+		return count(len(down), "container") + " unhealthy", "unhealthy: " + strings.Join(down, ", ")
 	}
 	r := p.Last
 	if r == nil || r.Status == state.StatusSucceeded || r.Running() {
@@ -136,9 +136,9 @@ func problem(p *inventory.Project) (short, long string) {
 	_, word, _ := outcome(r)
 	long = r.Error
 	if long == "" {
-		long = "dernier déploiement : " + word
+		long = "last deployment: " + word
 	}
-	return "dernier : " + word, long
+	return "last: " + word, long
 }
 
 func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
@@ -152,21 +152,21 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 			y = c.putWrapped(2, y, x-4, 4, "! "+long, warn) + 1
 		}
 		if p.Config != nil {
-			text := "tack.yml est valide, aucune version en ligne."
+			text := "tack.yml is valid, no version is live."
 			if stopped := state.Stopped(p.Records); stopped != nil {
-				text = "Projet arrêté depuis " + formatAge(m.now.Sub(stopped.StartedAt)) + "."
+				text = "Project stopped " + formatAge(m.now.Sub(stopped.StartedAt)) + " ago."
 			}
 			c.put(2, y, text, plain)
 			if p.SourceErr != nil {
 				c.putWrapped(2, y+2, x-4, 4, "! "+p.SourceErr.Error(), warn)
 			} else {
-				c.put(2, y+1, "d pour voir le plan et déployer.", dim)
+				c.put(2, y+1, "d to see the plan and deploy.", dim)
 			}
 		}
 		return
 	}
 	end := c.put(2, 3, p.LiveTag, blue)
-	c.put(end, 3, "  en ligne depuis "+formatAge(m.now.Sub(state.LiveSince(p.Records))), plain)
+	c.put(end, 3, "  live for "+formatAge(m.now.Sub(state.LiveSince(p.Records))), plain)
 	drawListening(c, 2, 4, x-4, p)
 
 	y := 5
@@ -184,10 +184,10 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 	case !p.AheadKnown:
 		c.put(2, y, syncStatus(p), dim)
 	case p.AheadTotal == 0:
-		c.put(2, y, "tout est en ligne", dim)
+		c.put(2, y, "everything is live", dim)
 	default:
 		if !m.compact() {
-			c.put(2, y, "Pas encore en ligne", dim)
+			c.put(2, y, "Not live yet", dim)
 			y++
 		}
 		drawCommits(c, p, y, bottom-y, x-2)
@@ -197,18 +197,18 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 // drawRoute montre par où passent les visiteurs.
 func drawRoute(c *canvas, x, y int, p *inventory.Project) {
 	if p.Config == nil || p.Config.Release == nil {
-		c.put(x, y, "un seul emplacement", dim)
+		c.put(x, y, "a single slot", dim)
 		return
 	}
 	r, slot := p.Config.Release, state.LiveSlot(p.Records)
-	x = c.put(x, y, "visiteurs ", plain)
+	x = c.put(x, y, "visitors ", plain)
 	x = c.put(x, y, "──▶ ", blue)
 	if r.Door != nil {
-		x = c.put(x, y, "porte "+portOf(r.Door.Listen)+" ", plain)
+		x = c.put(x, y, "door "+portOf(r.Door.Listen)+" ", plain)
 		x = c.put(x, y, "──▶ ", blue)
 	}
 	if slot == "" {
-		c.put(x, y, "version installée sans release", dim)
+		c.put(x, y, "version installed without release", dim)
 		return
 	}
 	c.put(x, y, slot+portSuffix(r.Ports[slot]), good)
@@ -227,12 +227,12 @@ func portSuffix(port int) string {
 // columns place l'état, le CPU et la mémoire.
 func (m *model) drawContainers(c *canvas, p *inventory.Project, x, y, room int, columns [3]int) int {
 	if p.Containers == nil {
-		c.put(x, y, "pas de conteneurs suivis", dim)
+		c.put(x, y, "no containers tracked", dim)
 		return y + 1
 	}
 	list := p.Containers.List
 	if len(list) == 0 {
-		c.put(x, y, "aucun conteneur", dim)
+		c.put(x, y, "no containers", dim)
 		return y + 1
 	}
 	shown := list
@@ -257,7 +257,7 @@ func (m *model) drawContainers(c *canvas, p *inventory.Project, x, y, room int, 
 		y++
 	}
 	if hidden := len(list) - len(shown); hidden > 0 {
-		c.put(x, y, fmt.Sprintf("et %d de plus", hidden), dim)
+		c.put(x, y, fmt.Sprintf("and %d more", hidden), dim)
 		y++
 	}
 	return y
@@ -266,11 +266,11 @@ func (m *model) drawContainers(c *canvas, p *inventory.Project, x, y, room int, 
 func containerState(ct docker.Container) (string, style) {
 	switch {
 	case inventory.Healthy(ct):
-		return "en marche", good
+		return "running", good
 	case ct.Health == "unhealthy":
-		return "en échec", bad
+		return "unhealthy", bad
 	case ct.State == "exited":
-		return "arrêté", bad
+		return "stopped", bad
 	}
 	return cut(ct.State, 10), warn
 }
@@ -278,7 +278,7 @@ func containerState(ct docker.Container) (string, style) {
 func drawCommits(c *canvas, p *inventory.Project, y, room, end int) {
 	for i, commit := range p.Ahead[:min(len(p.Ahead), max(0, room))] {
 		if i == room-1 && p.AheadTotal > room {
-			c.put(2, y+i, fmt.Sprintf("et %d de plus", p.AheadTotal-i), dim)
+			c.put(2, y+i, fmt.Sprintf("and %d more", p.AheadTotal-i), dim)
 			return
 		}
 		c.put(2, y+i, commit.ShortSHA(), blue)
@@ -301,7 +301,7 @@ func (m *model) drawLower(c *canvas, p *inventory.Project, x, top int) {
 	}
 	room := c.h - 3 - y
 	if len(p.Records) == 0 {
-		c.put(2, y, "rien pour l'instant", dim)
+		c.put(2, y, "nothing yet", dim)
 		return
 	}
 	switch m.view {
@@ -319,7 +319,7 @@ func (m *model) drawLower(c *canvas, p *inventory.Project, x, top int) {
 		}
 	case viewLogs:
 		if m.log.project != p.Name || m.log.id != p.Last.ID {
-			c.put(2, y, "lecture du log", dim)
+			c.put(2, y, "reading the log", dim)
 			return
 		}
 		if m.log.err != nil {
@@ -338,13 +338,13 @@ func (m *model) drawUsage(c *canvas, p *inventory.Project, x, y, room int) {
 	history := m.usages[p.Name]
 	switch {
 	case len(running(p)) == 0:
-		c.put(2, y, "pas de conteneurs en marche à mesurer", dim)
+		c.put(2, y, "no running containers to measure", dim)
 		return
 	case len(history) == 0 && m.usageErrs[p.Name] != nil:
 		c.put(2, y, cut(m.usageErrs[p.Name].Error(), x-4), warn)
 		return
 	case len(history) == 0:
-		c.put(2, y, m.spin()+" première mesure", dim)
+		c.put(2, y, m.spin()+" first measurement", dim)
 		return
 	}
 	high := max(1, (room-1)/2)
@@ -356,7 +356,7 @@ func (m *model) drawUsage(c *canvas, p *inventory.Project, x, y, room int) {
 		cpu[i], memory[i] = u.cpu, float64(u.memory)
 	}
 	drawGraph(c, y, high, "CPU", formatCPU(last.cpu), cpu, blue)
-	drawGraph(c, y+high+1, high, "Mémoire", formatBytes(last.memory), memory, relief2)
+	drawGraph(c, y+high+1, high, "Memory", formatBytes(last.memory), memory, relief2)
 }
 
 func drawGraph(c *canvas, y, high int, name, now string, values []float64, s style) {

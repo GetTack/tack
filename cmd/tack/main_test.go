@@ -55,8 +55,8 @@ func TestNoCommandNeverDeploys(t *testing.T) {
 		{"terminal en root", []string{"--allow-root"}, true, 0, "interface, root=true"},
 		{"sans terminal", nil, false, 4, "tack deploy"},
 		{"options de déploiement", []string{"--pull"}, true, 4, "tack deploy --pull"},
-		{"commande inconnue", []string{"deplo"}, true, 4, "commande inconnue « deplo »"},
-		{"aide", []string{"--help"}, false, 0, "Utilisation"},
+		{"commande inconnue", []string{"deplo"}, true, 4, `unknown command "deplo"`},
+		{"help", []string{"--help"}, false, 0, "Usage"},
 	}
 	for _, tc := range cases {
 		var out bytes.Buffer
@@ -82,7 +82,7 @@ func TestFlagsAreParsedAnywhere(t *testing.T) {
 	if !ok || !yes || f.file != "x.yml" || !slices.Equal(positional, []string{"abc"}) {
 		t.Errorf("ok=%v yes=%v file=%q positional=%v", ok, yes, f.file, positional)
 	}
-	if _, code, ok := newFlags("status").parse([]string{"extra"}, 0, &out, &out); ok || code != 4 || !strings.Contains(out.String(), "argument inattendu « extra »") {
+	if _, code, ok := newFlags("status").parse([]string{"extra"}, 0, &out, &out); ok || code != 4 || !strings.Contains(out.String(), `unexpected argument "extra"`) {
 		t.Errorf("argument en trop : ok=%v code=%d %s", ok, code, out.String())
 	}
 	if _, code, ok := newFlags("status").parse([]string{"--nope"}, 0, &out, &out); ok || code != 4 {
@@ -186,13 +186,13 @@ func TestCommandLine(t *testing.T) {
 	if out, code := cli(t, bin, dir, "version"); code != 0 || !strings.HasPrefix(out, "tack ") {
 		t.Errorf("version : %d %s", code, out)
 	}
-	if out, code := cli(t, bin, dir, "validate"); code != 0 || !strings.Contains(out, "✓ tack.yml valide") {
+	if out, code := cli(t, bin, dir, "validate"); code != 0 || !strings.Contains(out, "✓ tack.yml is valid") {
 		t.Errorf("validate : %d %s", code, out)
 	}
-	if out, code := cli(t, bin, dir, "init"); code != 1 || !strings.Contains(out, "existe déjà") {
+	if out, code := cli(t, bin, dir, "init"); code != 1 || !strings.Contains(out, "already exists") {
 		t.Errorf("init sur un tack.yml existant : %d %s", code, out)
 	}
-	if out, code := cli(t, bin, dir, "notify", "test"); code != 0 || !strings.Contains(out, "✓ canal 1 (webhook)") || !slices.Contains(events(), "test") {
+	if out, code := cli(t, bin, dir, "notify", "test"); code != 0 || !strings.Contains(out, "✓ channel 1 (webhook)") || !slices.Contains(events(), "test") {
 		t.Errorf("notify test : %d %s (reçu %v)", code, out, events())
 	}
 	for _, args := range [][]string{nil, {"--pull", "--wait", "5m"}} {
@@ -203,25 +203,25 @@ func TestCommandLine(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(marks, "started")); err == nil {
 		t.Fatal("tack sans commande a déployé")
 	}
-	if out, code := cli(t, bin, dir, "list", "--scan", dir); code != 0 || !strings.Contains(out, "jamais déployé") {
+	if out, code := cli(t, bin, dir, "list", "--scan", dir); code != 0 || !strings.Contains(out, "never deployed") {
 		t.Errorf("list avant tout déploiement : %d %s", code, out)
 	}
 	if out, code := cli(t, bin, dir, "deploy"); code != 0 || !strings.Contains(out, "✓ SUCCEEDED") {
 		t.Errorf("déploiement : %d %s", code, out)
 	}
-	if out, code := cli(t, bin, dir, "status"); code != 0 || !strings.Contains(out, "en prod") || !strings.Contains(out, "verrou     libre") {
+	if out, code := cli(t, bin, dir, "status"); code != 0 || !strings.Contains(out, "  live  ") || !strings.Contains(out, "lock       free") {
 		t.Errorf("status : %d %s", code, out)
 	}
 	if out, code := cli(t, bin, t.TempDir(), "list"); code != 0 || !strings.Contains(out, "SUCCEEDED") || !strings.Contains(out, filepath.Base(dir)) {
 		t.Errorf("list : %d %s", code, out)
 	}
-	if out, code := cli(t, bin, dir, "status"); code != 0 || !strings.Contains(out, "par @"+state.CurrentAccount()) {
+	if out, code := cli(t, bin, dir, "status"); code != 0 || !strings.Contains(out, "by @"+state.CurrentAccount()) {
 		t.Errorf("auteur : %d %s", code, out)
 	}
 	if out, code := cli(t, bin, dir, "history", "-n", "1"); code != 0 || !strings.Contains(out, "SUCCEEDED") {
 		t.Errorf("history : %d %s", code, out)
 	}
-	if out, code := cli(t, bin, dir, "logs"); code != 0 || !strings.Contains(out, "[work] tack | début") {
+	if out, code := cli(t, bin, dir, "logs"); code != 0 || !strings.Contains(out, "[work] tack | start") {
 		t.Errorf("logs : %d %s", code, out)
 	}
 	if out, code := cli(t, bin, dir, "rollback"); code != 1 || !strings.Contains(out, "--yes") {
@@ -231,10 +231,10 @@ func TestCommandLine(t *testing.T) {
 		t.Errorf("down sans terminal ni --yes : %d %s", code, out)
 	}
 	fresh := t.TempDir()
-	if out, code := cli(t, bin, fresh, "init"); code != 0 || !strings.Contains(out, "A_REMPLACER") {
+	if out, code := cli(t, bin, fresh, "init"); code != 0 || !strings.Contains(out, "REPLACE_ME") {
 		t.Errorf("init : %d %s", code, out)
 	}
-	if out, code := cli(t, bin, fresh, "deploy", "--allow-root"); code != 4 || strings.Count(out, "commande du modèle") != 4 {
+	if out, code := cli(t, bin, fresh, "deploy", "--allow-root"); code != 4 || strings.Count(out, "template command") != 4 {
 		t.Errorf("le modèle de tack init ne doit pas se déployer tel quel : %d %s", code, out)
 	}
 

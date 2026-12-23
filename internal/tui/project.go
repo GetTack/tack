@@ -13,26 +13,26 @@ import (
 func (m *model) drawProject(c *canvas) {
 	p := m.current()
 	if p.LiveTag == "" {
-		text := "aucune version en ligne"
+		text := "no version is live"
 		if stopped := state.Stopped(p.Records); stopped != nil {
-			text = "arrêté depuis " + formatAge(m.now.Sub(stopped.StartedAt))
+			text = "stopped " + formatAge(m.now.Sub(stopped.StartedAt)) + " ago"
 		}
 		c.put(2, 2, text, bold)
 	} else {
 		x := c.put(2, 2, p.LiveTag, bold)
-		c.put(x, 2, "  en ligne depuis "+formatAge(m.now.Sub(state.LiveSince(p.Records))), plain)
+		c.put(x, 2, "  live for "+formatAge(m.now.Sub(state.LiveSince(p.Records))), plain)
 		drawListening(c, 2, 3, c.w-4, p)
 	}
 	c.right(2, cutPath(p.Dir(), c.w-50), dim)
 	m.drawSlots(c, p)
-	c.put(2, 7, "Conteneurs", dim)
-	c.put(26, 7, "État", dim)
+	c.put(2, 7, "Containers", dim)
+	c.put(26, 7, "State", dim)
 	c.put(42, 7, "CPU", dim)
-	c.put(52, 7, "Mémoire", dim)
+	c.put(52, 7, "Memory", dim)
 	y := m.drawContainers(c, p, 2, 8, max(3, c.h/6), [3]int{26, 42, 52}) + 1
 
-	c.put(2, y, "Derniers déploiements", dim)
-	c.put(63, y, "Lancé par", dim)
+	c.put(2, y, "Latest deployments", dim)
+	c.put(63, y, "Started by", dim)
 	y++
 	// Les commits en attente gardent au moins quatre lignes.
 	room := max(1, c.h-3-y-5)
@@ -52,19 +52,19 @@ func (m *model) drawProject(c *canvas) {
 	case !p.AheadKnown:
 		c.put(2, y, syncStatus(p), dim)
 	case p.AheadTotal == 0:
-		c.put(2, y, "Tout est en ligne", dim)
+		c.put(2, y, "Everything is live", dim)
 	default:
-		c.put(2, y, "Pas encore en ligne", dim)
+		c.put(2, y, "Not live yet", dim)
 		drawCommits(c, p, y+1, c.h-3-y, c.w-2)
 	}
-	drawKeys(c, hint{"d", "déployer"}, hint{"r", "revenir"}, hint{"↵", "log"}, hint{"s", "stats"}, hint{"x", "arrêter"}, hint{"Échap", "projets"}, hint{"?", "aide"})
+	drawKeys(c, hint{"d", "deploy"}, hint{"r", "roll back"}, hint{"↵", "log"}, hint{"s", "stats"}, hint{"x", "stop"}, hint{"Esc", "projects"}, hint{"?", "help"})
 }
 
 // drawRecord écrit un déploiement sur la ligne y.
 func (m *model) drawRecord(c *canvas, y int, r *state.Record) {
 	sign, word, s := outcome(r)
 	if r.FailedStep != "" {
-		word += " à " + r.FailedStep
+		word += " at " + r.FailedStep
 	}
 	c.put(2, y, sign, s)
 	c.put(4, y, shortTag(r.Tag), blue)
@@ -83,7 +83,7 @@ func (m *model) drawSlots(c *canvas, p *inventory.Project) {
 		return
 	}
 	if p.Config == nil || p.Config.Release == nil {
-		c.put(2, 4, "un seul emplacement : la nouvelle version remplace l'ancienne", dim)
+		c.put(2, 4, "a single slot: the new version replaces the old one", dim)
 		return
 	}
 	r, live := p.Config.Release, state.LiveSlot(p.Records)
@@ -93,41 +93,41 @@ func (m *model) drawSlots(c *canvas, p *inventory.Project) {
 		}
 		return
 	}
-	c.put(2, 4, "visiteurs", plain)
+	c.put(2, 4, "visitors", plain)
 	c.put(12, 4, "────▶", blue)
 	if r.Door != nil {
-		c.put(18, 4, "porte "+portOf(r.Door.Listen), plain)
+		c.put(18, 4, "door "+portOf(r.Door.Listen), plain)
 	} else {
-		c.put(18, 4, "bascule", plain)
+		c.put(18, 4, "switch", plain)
 	}
 	c.put(30, 4, "──┬─▶", blue)
 	c.put(32, 5, "└──", dim)
 	x := c.put(36, 4, live+"  "+p.LiveTag, bold)
-	c.put(max(48, x+2), 4, "en ligne"+portSuffix(r.Ports[live]), good)
+	c.put(max(48, x+2), 4, "live"+portSuffix(r.Ports[live]), good)
 	free := config.SlotA
 	if live == config.SlotA {
 		free = config.SlotB
 	}
-	c.put(36, 5, free+"  libre", dim)
+	c.put(36, 5, free+"  free", dim)
 }
 
 func (m *model) drawRollback(c *canvas) {
 	p := m.current()
-	c.put(2, 2, "Choisissez la version à remettre en ligne", bold)
+	c.put(2, 2, "Choose the version to bring back", bold)
 	live := p.LiveTag
 	if live == "" {
-		live = "rien"
+		live = "nothing"
 	}
-	c.put(2, 3, "en ligne : "+live, dim)
+	c.put(2, 3, "live: "+live, dim)
 	choices := state.RollbackChoices(p.Records)
 	switch {
 	case len(p.Config.Rollback) == 0:
-		c.put(2, 5, "tack.yml ne décrit pas de retour : ni rollback, ni release, ni compose.", warn)
+		c.put(2, 5, "tack.yml describes no rollback: no rollback, release or compose section.", warn)
 	case len(choices) == 0:
-		c.put(2, 5, "Aucune autre version n'a été déployée avec succès.", plain)
+		c.put(2, 5, "No other version was deployed successfully.", plain)
 	}
 	if len(p.Config.Rollback) == 0 || len(choices) == 0 {
-		drawKeys(c, hint{"Échap", "retour"})
+		drawKeys(c, hint{"Esc", "back"})
 		return
 	}
 	room := max(1, c.h-17)
@@ -139,7 +139,7 @@ func (m *model) drawRollback(c *canvas) {
 		c.put(13, y, formatDate(r.StartedAt, m.now), plain)
 		putAuthor(c, 30, y, 24, r)
 		if first+i == 0 {
-			c.put(56, y, "la précédente", good)
+			c.put(56, y, "the previous one", good)
 		}
 		if first+i == m.cursor {
 			c.highlight(y, 1, c.w-1)
@@ -154,8 +154,8 @@ func (m *model) drawRollback(c *canvas) {
 		c.put(2, y+2+i, cut(fmt.Sprintf("%d. %s", i+1, line), c.w-4), plain)
 	}
 	x = c.put(2, y+6, "! ", warn)
-	c.put(x, y+6, "la base de données ne revient pas en arrière", plain)
-	drawKeys(c, hint{"↑↓", "choisir"}, hint{"↵", "revenir à cette version"}, hint{"Échap", "annuler"})
+	c.put(x, y+6, "the database does not go back", plain)
+	drawKeys(c, hint{"↑↓", "choose"}, hint{"↵", "go back to this version"}, hint{"Esc", "cancel"})
 }
 
 // rollbackSteps décrit en trois lignes au plus un retour manuel vers tag.
@@ -164,18 +164,18 @@ func rollbackSteps(p *inventory.Project, tag string) []string {
 	if r == nil {
 		var lines []string
 		for _, s := range p.Config.Rollback[:min(3, len(p.Config.Rollback))] {
-			lines = append(lines, s.Name+" : "+firstLine(s.Run))
+			lines = append(lines, s.Name+": "+firstLine(s.Run))
 		}
 		return lines
 	}
 	slot := engine.NewPreview(p.Config, p.Records, tag).TrialSlot
 	lines := []string{
-		tag + " démarre à côté, emplacement " + slot + portSuffix(r.Ports[slot]),
-		"tack la teste, puis bascule",
-		"il la surveille " + logx.FormatDuration(r.Watch),
+		tag + " starts alongside, slot " + slot + portSuffix(r.Ports[slot]),
+		"tack tests it, then switches",
+		"it watches it for " + logx.FormatDuration(r.Watch),
 	}
 	if state.LiveSlot(p.Records) != "" {
-		lines[2] += ", puis arrête l'autre"
+		lines[2] += ", then stops the other one"
 	}
 	return lines
 }

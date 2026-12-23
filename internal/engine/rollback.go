@@ -19,14 +19,14 @@ func (d *deployment) rollback() {
 	rec.Rollback = &state.Rollback{TargetID: d.targetID, TargetTag: d.targetTag, Steps: pending(d.proj.Rollback)}
 	d.save()
 	if names := executedIrreversible(rec.Steps); len(names) > 0 {
-		d.addWarning(fmt.Sprintf("le rollback n'annule pas les étapes non réversibles déjà exécutées : %s", strings.Join(names, ", ")))
+		d.addWarning(fmt.Sprintf("the rollback does not undo the irreversible steps that already ran: %s", strings.Join(names, ", ")))
 	}
-	d.con.printf("↺ rollback vers %s\n", d.targetTag)
-	d.log.Event("", "rollback vers "+d.targetTag)
+	d.con.printf("↺ rollback to %s\n", d.targetTag)
+	d.log.Event("", "rollback to "+d.targetTag)
 	v := baseVars(d.proj).with(builtins(rec, state.KindRollback, d.targetTag, rec.Tag))
 	if err := d.runRollbackSteps(rec.Rollback.Steps, v); err != nil {
 		rec.Status = state.StatusRollbackFailed
-		rec.Error += " ; rollback en échec : " + err.Error()
+		rec.Error += "; rollback failed: " + err.Error()
 		return
 	}
 	rec.Status = state.StatusRolledBack
@@ -45,7 +45,7 @@ func (d *deployment) runRollbackSteps(results []state.StepResult, v vars) error 
 		}
 		if err := d.execStep(ctx, "  ", &results[i], step, v); err != nil {
 			skipPending(results)
-			return fmt.Errorf("%s : %w", step.Name, err)
+			return fmt.Errorf("%s: %w", step.Name, err)
 		}
 	}
 	return nil
@@ -57,7 +57,7 @@ type rollbackTimeoutError struct {
 }
 
 func (e *rollbackTimeoutError) Error() string {
-	return fmt.Sprintf("délai du rollback dépassé (timeout: %s)", logx.FormatDuration(e.budget))
+	return fmt.Sprintf("rollback time limit exceeded (timeout: %s)", logx.FormatDuration(e.budget))
 }
 
 func executedIrreversible(results []state.StepResult) []string {
@@ -91,12 +91,12 @@ func Rollback(opts RollbackOptions) int {
 	}
 	defer s.close()
 	if s.proj.Rollback == nil {
-		s.con.printf("✗ aucun bloc rollback ni section compose dans %s : rien à exécuter\n", opts.ConfigPath)
+		s.con.printf("✗ no rollback block or compose section in %s: nothing to run\n", opts.ConfigPath)
 		return ExitConfig
 	}
 	history, err := s.store.List()
 	if err != nil {
-		s.con.printf("✗ historique illisible : %v\n", err)
+		s.con.printf("✗ cannot read the history: %v\n", err)
 		return ExitInternal
 	}
 	target, err := state.FindRollbackTarget(history, opts.Ref)
@@ -105,16 +105,16 @@ func Rollback(opts RollbackOptions) int {
 		return ExitFailed
 	}
 	liveTag, _ := state.LiveVersion(history)
-	question := fmt.Sprintf("Revenir à %s (deploy %s du %s) ?", target.Tag, target.ID, target.StartedAt.Local().Format("02/01 15:04"))
+	question := fmt.Sprintf("Go back to %s (deploy %s from %s)?", target.Tag, target.ID, target.StartedAt.Local().Format("2 Jan 15:04"))
 	if target.Tag == liveTag {
-		question = fmt.Sprintf("%s est déjà la version en production. Réappliquer %s ?", target.Tag, target.ID)
+		question = fmt.Sprintf("%s is already the live version. Apply %s again?", target.Tag, target.ID)
 	}
 	if opts.Confirm != nil && !opts.Confirm(s.intr.ctx, question) {
 		if s.intr.ctx.Err() != nil {
-			s.con.printf("✗ interrompu\n")
+			s.con.printf("✗ interrupted\n")
 			return ExitAborted
 		}
-		s.con.printf("rollback annulé\n")
+		s.con.printf("rollback cancelled\n")
 		return ExitFailed
 	}
 
@@ -134,7 +134,7 @@ func Rollback(opts RollbackOptions) int {
 		s.con.printf("✗ %v\n", err)
 		return ExitInternal
 	}
-	s.con.printf("%s · rollback manuel vers %s (%s) · %s\n", rec.Project, target.Tag, target.ID, rec.Host)
+	s.con.printf("%s · manual rollback to %s (%s) · %s\n", rec.Project, target.Tag, target.ID, rec.Host)
 	if s.proj.Release != nil {
 		d.run()
 		return s.finish()

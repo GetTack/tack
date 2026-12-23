@@ -26,7 +26,7 @@ func scan(dir string) ([]*Project, error) {
 	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			if path == root {
-				return fmt.Errorf("exploration de %s : %w", dir, err)
+				return fmt.Errorf("scanning %s: %w", dir, err)
 			}
 			return fs.SkipDir
 		}

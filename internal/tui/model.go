@@ -54,7 +54,7 @@ const (
 	viewUsage
 )
 
-var viewNames = []string{"Déploiements", "Logs", "Charge"}
+var viewNames = []string{"Deployments", "Logs", "Usage"}
 
 // Options règle l'interface.
 type Options struct {
@@ -186,7 +186,7 @@ func Run(opts Options, stdout io.Writer) (wantsUpdate bool, err error) {
 	}
 	for name, r := range m.runs {
 		if !r.done {
-			fmt.Fprintf(stdout, "%s : la commande continue sans l'interface. Rouvrez tack pour le suivre.\n", name)
+			fmt.Fprintf(stdout, "%s: the command keeps running without the interface. Open tack again to follow it.\n", name)
 		}
 	}
 	return m.wantsUpdate, nil
@@ -280,7 +280,7 @@ func (m *model) View() tea.View {
 func (m *model) draw() *canvas {
 	c := newCanvas(m.w, m.h)
 	if m.w < minWidth || m.h < minHeight {
-		c.put(0, 0, fmt.Sprintf("Agrandissez le terminal : %d × %d au moins.", minWidth, minHeight), plain)
+		c.put(0, 0, fmt.Sprintf("Make the terminal larger: at least %d × %d.", minWidth, minHeight), plain)
 		return c
 	}
 	m.drawFrame(c)

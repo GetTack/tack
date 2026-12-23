@@ -32,11 +32,14 @@ const (
 
 // Placeholder occupe, dans le modèle de tack init, la place des commandes à
 // écrire : tack refuse de déployer tant qu'il y est.
-const Placeholder = "A_REMPLACER"
+const Placeholder = "REPLACE_ME"
+
+// frenchPlaceholder est celui des modèles créés jusqu'à la version 0.3.0.
+const frenchPlaceholder = "A_REMPLACER"
 
 func (v *validator) steps(base fieldPath, specs []StepSpec, c *Compose, r *Release, list stepList) []Step {
 	if len(specs) == 0 {
-		v.errorf(base, "au moins une étape est requise")
+		v.errorf(base, "at least one step is required")
 	}
 	steps := make([]Step, 0, len(specs))
 	for i, spec := range specs {
@@ -90,29 +93,31 @@ func (v *validator) step(p fieldPath, spec StepSpec, c *Compose, list stepList) 
 	}
 	switch {
 	case s.Name == "" && spec.Uses == "":
-		v.errorf(p.key("name"), "requis (sauf pour une étape uses)")
+		v.errorf(p.key("name"), "required (except for a uses step)")
 	case s.Name != "" && !stepNameRe.MatchString(s.Name):
-		v.errorf(p.key("name"), "« %s » invalide : caractères a-z, 0-9 et -, sans - initial", s.Name)
+		v.errorf(p.key("name"), "invalid value \"%s\": use a-z, 0-9 and -, not starting with -", s.Name)
 	}
 	if spec.Run == "" && spec.Check == nil && spec.Uses == "" {
-		v.errorf(p, "étape vide : run, check ou uses est requis")
+		v.errorf(p, "empty step: run, check or uses is required")
 	}
-	if strings.Contains(spec.Run, Placeholder) {
-		v.errorf(p.key("run"), "commande du modèle à remplacer par la vôtre (%s) : tack ne déploie rien tant qu'elle est là", Placeholder)
+	for _, placeholder := range []string{Placeholder, frenchPlaceholder} {
+		if strings.Contains(spec.Run, placeholder) {
+			v.errorf(p.key("run"), "template command to replace with your own (%s): tack deploys nothing while it is there", placeholder)
+		}
 	}
 	switch {
 	case list == downSteps && spec.OnFail == OnFailRollback:
-		v.errorf(p.key("on_fail"), "rollback n'a pas de sens dans le bloc down (abort ou continue)")
+		v.errorf(p.key("on_fail"), "rollback makes no sense in the down block (abort or continue)")
 	case list == rollbackSteps && spec.OnFail != "":
-		v.warnf(p.key("on_fail"), "ignoré dans le bloc rollback : tout échec y arrête le rollback")
+		v.warnf(p.key("on_fail"), "ignored in the rollback block: any failure there stops the rollback")
 	case s.OnFail == "":
 		s.OnFail = OnFailAbort
 	case s.OnFail != OnFailAbort && s.OnFail != OnFailRollback && s.OnFail != OnFailContinue:
-		v.errorf(p.key("on_fail"), "« %s » invalide (abort, rollback ou continue)", s.OnFail)
+		v.errorf(p.key("on_fail"), "invalid value \"%s\" (abort, rollback or continue)", s.OnFail)
 	}
 	for _, name := range slices.Sorted(maps.Keys(spec.Env)) {
 		if !varNameRe.MatchString(name) {
-			v.errorf(p.key("env").key(name), "nom de variable invalide")
+			v.errorf(p.key("env").key(name), "invalid variable name")
 		}
 	}
 	if spec.Check != nil {
@@ -128,29 +133,29 @@ func (v *validator) expandUses(p fieldPath, spec StepSpec, c *Compose, list step
 	switch spec.Uses {
 	case UsesPull, UsesBuild, UsesUp, UsesPrune:
 		if list == rollbackSteps {
-			v.errorf(up, "%s est interdit dans le bloc rollback : utilisez compose/rollback", spec.Uses)
+			v.errorf(up, "%s is not allowed in the rollback block: use compose/rollback", spec.Uses)
 			return
 		}
 		if list == downSteps {
-			v.errorf(up, "%s est interdit dans le bloc down : utilisez compose/stop", spec.Uses)
+			v.errorf(up, "%s is not allowed in the down block: use compose/stop", spec.Uses)
 			return
 		}
 	case UsesRollback:
 		if list != rollbackSteps {
-			v.errorf(up, "compose/rollback est réservé au bloc rollback")
+			v.errorf(up, "compose/rollback is reserved for the rollback block")
 			return
 		}
 	case UsesStop:
 		if list != downSteps {
-			v.errorf(up, "compose/stop est réservé au bloc down")
+			v.errorf(up, "compose/stop is reserved for the down block")
 			return
 		}
 	default:
-		v.errorf(up, "raccourci « %s » inconnu (compose/pull, compose/build, compose/up, compose/prune, compose/rollback, compose/stop, release)", spec.Uses)
+		v.errorf(up, "unknown shortcut \"%s\" (compose/pull, compose/build, compose/up, compose/prune, compose/rollback, compose/stop, release)", spec.Uses)
 		return
 	}
 	if c == nil {
-		v.errorf(up, "%s demande une section compose", spec.Uses)
+		v.errorf(up, "%s needs a compose section", spec.Uses)
 		return
 	}
 	for _, f := range []struct {
@@ -158,7 +163,7 @@ func (v *validator) expandUses(p fieldPath, spec StepSpec, c *Compose, list step
 		set  bool
 	}{{"run", spec.Run != ""}, {"workdir", spec.Workdir != ""}, {"reversible", spec.Reversible != nil}} {
 		if f.set {
-			v.errorf(p.key(f.name), "interdit avec uses")
+			v.errorf(p.key(f.name), "not allowed with uses")
 		}
 	}
 	if s.Name == "" {
@@ -213,7 +218,7 @@ func (v *validator) check(p fieldPath, spec CheckSpec, c *Compose, stepEnv map[s
 	}
 	if spec.Retries != nil {
 		if *spec.Retries < 1 {
-			v.errorf(p.key("retries"), "doit valoir au moins 1")
+			v.errorf(p.key("retries"), "must be at least 1")
 		}
 		ch.Retries = *spec.Retries
 	}
@@ -238,42 +243,42 @@ func (v *validator) check(p fieldPath, spec CheckSpec, c *Compose, stepEnv map[s
 		kinds = append(kinds, "command")
 		ch.Command = spec.Command
 		if spec.Command.Run == "" {
-			v.errorf(p.key("command").key("run"), "requis")
+			v.errorf(p.key("command").key("run"), "required")
 		}
 	}
 	if len(kinds) != 1 {
-		found := "aucun"
+		found := "none"
 		if len(kinds) > 1 {
 			found = strings.Join(kinds, ", ")
 		}
-		v.errorf(p, "exactement un type de check est attendu parmi http, tcp, container, compose, command (trouvé : %s)", found)
+		v.errorf(p, "expected exactly one check type among http, tcp, container, compose, command (found: %s)", found)
 	}
 	return ch
 }
 
 func (v *validator) httpCheck(p fieldPath, h HTTPCheck, stepEnv map[string]string) *HTTPCheck {
 	if h.URL == "" {
-		v.errorf(p.key("url"), "requis")
+		v.errorf(p.key("url"), "required")
 	} else {
 		v.checkURL(p.key("url"), h.URL, stepEnv)
 	}
 	if h.Method == "" {
 		h.Method = "GET"
 	} else if !httpMethodRe.MatchString(h.Method) {
-		v.errorf(p.key("method"), "« %s » invalide (ex. GET, HEAD, POST)", h.Method)
+		v.errorf(p.key("method"), "invalid value \"%s\" (e.g. GET, HEAD, POST)", h.Method)
 	}
 	if len(h.Status) == 0 {
 		h.Status = StatusList{200}
 	}
 	for i, code := range h.Status {
 		if code < 100 || code > 599 {
-			v.errorf(p.key("status").index(i), "statut HTTP %d invalide", code)
+			v.errorf(p.key("status").index(i), "invalid HTTP status %d", code)
 		}
 	}
 	v.interpolated(p.key("contains"), h.Contains, stepEnv)
 	for _, name := range slices.Sorted(maps.Keys(h.Headers)) {
 		if !headerNameRe.MatchString(name) {
-			v.errorf(p.key("headers").key(name), "nom d'en-tête invalide")
+			v.errorf(p.key("headers").key(name), "invalid header name")
 		}
 		v.interpolated(p.key("headers").key(name), h.Headers[name], stepEnv)
 	}
@@ -287,14 +292,14 @@ func (v *validator) tcpCheck(p fieldPath, t TCPCheck, stepEnv map[string]string)
 	v.interpolated(p.key("host"), t.Host, stepEnv)
 	slotPort := t.Port == 0 && slices.Contains(v.slotVars, VarPort)
 	if !slotPort && (t.Port < 1 || t.Port > 65535) {
-		v.errorf(p.key("port"), "requis, entre 1 et 65535")
+		v.errorf(p.key("port"), "required, between 1 and 65535")
 	}
 	return &t
 }
 
 func (v *validator) containerCheck(p fieldPath, c ContainerCheck, stepEnv map[string]string) *ContainerCheck {
 	if c.Name == "" {
-		v.errorf(p.key("name"), "requis")
+		v.errorf(p.key("name"), "required")
 	}
 	v.interpolated(p.key("name"), c.Name, stepEnv)
 	c.State = v.expectedState(p.key("state"), c.State)
@@ -308,7 +313,7 @@ func (v *validator) composeCheck(p fieldPath, cc ComposeCheck, c *Compose) *Comp
 	}
 	for i, name := range cc.Services.Names {
 		if !composeServiceRe.MatchString(name) {
-			v.errorf(p.key("services").index(i), "nom de service « %s » invalide", name)
+			v.errorf(p.key("services").index(i), "invalid service name \"%s\"", name)
 		}
 	}
 	if c != nil {
@@ -330,7 +335,7 @@ func (v *validator) expectedState(p fieldPath, state string) string {
 	case StateRunning, StateHealthy:
 		return state
 	default:
-		v.errorf(p, "« %s » invalide (running ou healthy)", state)
+		v.errorf(p, "invalid value \"%s\" (running or healthy)", state)
 		return state
 	}
 }

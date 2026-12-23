@@ -89,7 +89,7 @@ func TestComposeRollbackRestoresPreviousImage(t *testing.T) {
 	if current := readLines(t, filepath.Join(docker, "current")); len(current) != 1 || current[0] != v1 {
 		t.Errorf("version lancée après rollback : %v, attendu %s", current, v1)
 	}
-	if !strings.Contains(rec.Steps[1].Error, "service api : conteneur app-api-1 exited") || rec.Rollback.Steps[0].Name != "compose-rollback" {
+	if !strings.Contains(rec.Steps[1].Error, "service api: container app-api-1 exited") || rec.Rollback.Steps[0].Name != "compose-rollback" {
 		t.Errorf("enregistrement : %+v", rec)
 	}
 	if !slices.Contains(readLines(t, filepath.Join(docker, "images")), v1) {

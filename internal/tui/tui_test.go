@@ -156,15 +156,15 @@ func (f *fixture) called() string {
 func TestScreensShowTheProject(t *testing.T) {
 	f := open(t, "")
 	live := f.current().LiveTag
-	f.expect("Projets", "shop", "1 commit à déployer", "v0.1.0", "deploy@srv", "porte :3000", "Ajoute le panier")
+	f.expect("Projects", "shop", "1 commit to deploy", "v0.1.0", "deploy@srv", "door :3000", "Ajoute le panier")
 	f.press("enter")
-	f.expect("tack › shop", "a  "+live, "b  libre", "échec à build", "@"+state.CurrentAccount())
+	f.expect("tack › shop", "a  "+live, "b  free", "failed at build", "@"+state.CurrentAccount())
 	f.press("s")
-	f.expect("3 déploiements", "■ 2 réussis", "□ 1 échec", "build", "code 2")
+	f.expect("3 deployments", "■ 2 succeeded", "□ 1 failed", "build", "1 time ", "code 2")
 	f.press("esc", "r")
-	f.expect("aaaaaaa démarre à côté, emplacement b, port 3002", "la base de données ne revient pas")
+	f.expect("aaaaaaa starts alongside, slot b, port 3002", "the database does not go back")
 	f.press("esc", "d")
-	f.expect(live+"  ──▶  ", "démarre à côté, port 3002", "retour à "+live, "arrête "+live, "Durée habituelle : 1m30s")
+	f.expect(live+"  ──▶  ", "starts alongside, port 3002", "back to "+live, "stops "+live, "Usual duration: 1m30s")
 }
 
 func TestEveryScreenFitsEverySize(t *testing.T) {
@@ -221,7 +221,7 @@ func TestRefusedDeployShowsWhy(t *testing.T) {
 	f.press("d", "enter")
 	f.finish()
 	f.reload()
-	f.expect("tack a refusé de démarrer", "verrou détenu par alice")
+	f.expect("tack refused to start", "verrou détenu par alice")
 	f.press("enter")
 	if f.screen != screenProject {
 		t.Errorf("écran %d après la fin", f.screen)
@@ -254,9 +254,9 @@ func startDeploy(t *testing.T) *fixture {
 func TestLeavingADeployKeepsItRunning(t *testing.T) {
 	f := startDeploy(t)
 	live := f.current().LiveTag
-	f.expect("ddddddd  en cours", "Vos visiteurs voient", live+"  pas encore touchée", "laisser tourner en fond")
+	f.expect("ddddddd  running", "Your visitors see", live+"  not touched yet", "leave it running")
 	f.press("esc", "esc")
-	f.expect("déploiement en cours")
+	f.expect("deploying")
 	if f.runs["shop"].done || !f.current().Last.Running() {
 		t.Error("le déploiement doit continuer")
 	}
@@ -271,7 +271,7 @@ func TestInterruptingADeployNeedsAConfirmation(t *testing.T) {
 	f := startDeploy(t)
 	run := f.runs["shop"]
 	f.press("ctrl+c")
-	f.expect("Interrompre ce déploiement ?")
+	f.expect("Interrupt this deployment?")
 	f.press("esc")
 	if run.interrupted || f.screen != screenDeploy {
 		t.Fatal("Échap doit laisser le déploiement continuer")
@@ -289,15 +289,15 @@ func TestInterruptingADeployNeedsAConfirmation(t *testing.T) {
 func TestLogsCannotDriveTheTerminal(t *testing.T) {
 	f := open(t, "")
 	line := "2026-01-03T00:00:00.000Z [build] out | \x1b]0;titre\x07\x1b[2Jrouge\x1b[31m \u202einversé\rfin"
-	testutil.WriteFile(t, state.New(f.root, "shop").LogPath(f.current().Last.ID), line+"\n2026-01-03T00:00:01.000Z [build] tack | OK en 1s\n")
+	testutil.WriteFile(t, state.New(f.root, "shop").LogPath(f.current().Last.ID), line+"\n2026-01-03T00:00:01.000Z [build] tack | OK in 1s\n")
 	f.press("l")
 	f.Update(f.loadLog("shop", f.wantedLog())())
-	f.expect("rouge inverséfin", "OK en 1s")
+	f.expect("rouge inverséfin", "OK in 1s")
 	if out := f.draw().render(darkPalette); strings.ContainsAny(out, "\x07\r\u202e") || strings.Contains(out, "\x1b[2J") || strings.Contains(out, "titre") {
 		t.Errorf("séquence du log transmise au terminal : %q", out)
 	}
 	f.press("/", "o", "k", "enter")
-	if lines := f.shownLines(); len(lines) != 1 || lines[0].text != "OK en 1s" {
+	if lines := f.shownLines(); len(lines) != 1 || lines[0].text != "OK in 1s" {
 		t.Errorf("lignes filtrées : %+v", lines)
 	}
 }
@@ -324,7 +324,7 @@ func TestNewVersionIsOffered(t *testing.T) {
 	f.opts.Latest = func(context.Context) (string, error) { return "0.2.0", nil }
 	f.Update(f.loadLatest()())
 	c := f.draw()
-	f.expect("v0.1.0 → v0.2.0", "mettre à jour")
+	f.expect("v0.1.0 → v0.2.0", " update ")
 	row := c.cells[c.h-1]
 	arrow := slices.IndexFunc(row, func(cell cell) bool { return cell.text == "→" })
 	if row[arrow-2].style != bad || row[arrow].style != white || row[arrow+2].style != good {
@@ -357,7 +357,7 @@ func TestMouseSelectsTheProjectUnderIt(t *testing.T) {
 	if f.current().Name != "vitrine" {
 		t.Errorf("projet choisi : %s", f.current().Name)
 	}
-	f.expect("jamais déployé")
+	f.expect("never deployed")
 	for _, m := range []tea.Mouse{{X: 5, Y: listTop}, {X: 80, Y: 0}, {X: 80, Y: listTop + 2}, {X: 80, Y: 25}} {
 		if i := f.pointed(m); i >= 0 {
 			t.Errorf("souris en %+v : projet %d", m, i)
@@ -370,7 +370,7 @@ func TestLongProjectListScrolls(t *testing.T) {
 	for i := range 20 {
 		f.projects = append(f.projects, &inventory.Project{Name: fmt.Sprintf("projet-%02d", i)})
 	}
-	f.expect("de plus ↓")
+	f.expect("more ↓")
 	f.press("G")
 	f.expect("projet-19")
 	f.press("g")
@@ -383,16 +383,16 @@ func TestContainersInTroubleAreReported(t *testing.T) {
 		{Name: "shop-api-1", Service: "api", State: "running"}, {Name: "shop-worker-1", Service: "worker", State: "exited"},
 	}}
 	f.Update(usageMsg{project: "shop", usages: []docker.Usage{{Name: "shop-api-1", CPU: 2.1, Memory: 184 << 20}}})
-	f.expect("1 conteneur en défaut", "en défaut : worker", "2,1 %", "184 Mo", "arrêté")
+	f.expect("1 container unhealthy", "unhealthy: worker", "2.1%", "184 MB", "stopped")
 	f.view = viewUsage
-	f.expect("CPU", "Mémoire", "█")
+	f.expect("CPU", "Memory", "█")
 }
 
 func TestInvalidConfigShowsTheReason(t *testing.T) {
 	f := open(t, "")
 	testutil.WriteFile(t, f.current().ConfigPath, "version: 1\nname: shop\nsteps: []\n")
 	f.reload()
-	f.expect("à vérifier", "! tack.yml", "moins une étape est requise")
+	f.expect("needs a look", "! tack.yml", "one step is required")
 	f.press("d")
 	if f.screen != screenHome {
 		t.Error("on ne déploie pas avec une configuration invalide")
@@ -406,7 +406,7 @@ func TestProjectWithoutGit(t *testing.T) {
 	f.extra = []string{filepath.Join(dir, "tack.yml")}
 	f.reload()
 	f.press("g", "d")
-	f.expect("tack › neuf", "nouvelle version", "sans Git : elle portera la date")
+	f.expect("tack › neuf", "new version", "no Git: it will carry the deployment date")
 	f.press("g", "enter")
 	f.Update(f.runs["neuf"].wait())
 	if strings.Contains(f.called(), "--pull") {
@@ -425,9 +425,9 @@ func TestProjectWithoutGit(t *testing.T) {
 	}
 	f.reload()
 	f.show(screenProject)
-	f.expect("a  20260105-000000  en ligne, port 3001", "● sans Git", "les changements ne sont pas suivis")
+	f.expect("a  20260105-000000  live, port 3001", "● no Git", "changes are not tracked")
 	f.show(screenHome)
-	f.expect("20260105-000000  en ligne depuis", "sans Git")
+	f.expect("20260105-000000  live for", "no Git")
 }
 
 func TestUnreadableRepositoryBlocksTheDeploy(t *testing.T) {
@@ -437,7 +437,7 @@ func TestUnreadableRepositoryBlocksTheDeploy(t *testing.T) {
 	}
 	f.reload()
 	f.press("d")
-	f.expect("Rien à déployer pour l'instant", "illisible")
+	f.expect("Nothing to deploy yet", "cannot read")
 	f.press("enter")
 	if f.screen != screenPlan || len(f.runs) != 0 {
 		t.Error("rien ne doit être lancé")
@@ -449,7 +449,7 @@ func TestRootDeployCanBeCancelled(t *testing.T) {
 	f.opts.AllowRoot, f.opts.WarnRoot = true, true
 	f.press("d", "enter")
 	f.Update(tickMsg(time.Now()))
-	f.expect("Départ en root dans 5 s")
+	f.expect("Starting as root in 5 s")
 	f.press("esc")
 	f.Update(tickMsg(time.Now().Add(rootDelay)))
 	if f.screen != screenProject || len(f.runs) != 0 {
@@ -474,10 +474,10 @@ func TestForgedAuthorIsShown(t *testing.T) {
 
 func TestFormatDate(t *testing.T) {
 	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.Local)
-	if got := formatDate(time.Date(2026, 8, 1, 9, 5, 0, 0, time.Local), now); got != "1 août 09:05" {
+	if got := formatDate(time.Date(2026, 8, 1, 9, 5, 0, 0, time.Local), now); got != "1 Aug 09:05" {
 		t.Error(got)
 	}
-	if got := formatDate(time.Date(2025, 8, 1, 9, 5, 0, 0, time.Local), now); got != "1 août 2025" {
+	if got := formatDate(time.Date(2025, 8, 1, 9, 5, 0, 0, time.Local), now); got != "1 Aug 2025" {
 		t.Error(got)
 	}
 }

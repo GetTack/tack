@@ -18,10 +18,10 @@ const statusColumn = 38
 //	kalendoo · a1b2c3d (main) · srv2
 //	▸ build ............................ OK 1m01s
 //	▸ up ............................... FAILED 34s
-//	  check http : statut 502 après 10 tentatives
-//	↺ rollback vers e4f5a6b
+//	  check http: status 502 (expected: 200) after 10 attempts
+//	↺ rollback to e4f5a6b
 //	  ▸ up-previous ...................... OK 9s
-//	✗ ROLLED_BACK en 1m42s (step_failed) · log : tack logs 20261214-153012-a1b2c3d
+//	✗ ROLLED_BACK in 1m42s (step_failed) · log: tack logs 20261214-153012-a1b2c3d
 //
 // Hors mode verbose, la sortie des commandes n'est pas affichée, sauf ses
 // dernières lignes en cas d'échec.
@@ -48,9 +48,9 @@ func (c console) warning(msg string) {
 func sourceLabel(rec *state.Record) string {
 	switch {
 	case rec.SHA == "":
-		return "sans Git, version datée"
+		return "no Git, dated version"
 	case rec.Branch == "":
-		return "HEAD détachée"
+		return "detached HEAD"
 	}
 	return rec.Branch
 }
@@ -58,7 +58,7 @@ func sourceLabel(rec *state.Record) string {
 func (c console) header(rec *state.Record) {
 	source := sourceLabel(rec)
 	if rec.Dirty {
-		source += ", arbre modifié"
+		source += ", modified tree"
 	}
 	host := ""
 	if rec.Host != "" {
@@ -110,8 +110,8 @@ func (c console) summary(rec *state.Record, logPath string) {
 	if rec.Reason != "" {
 		reason = " (" + rec.Reason + ")"
 	}
-	c.printf("%s %s en %s%s · log : tack logs %s\n", mark, rec.Status, logx.FormatDuration(rec.Duration()), reason, rec.ID)
+	c.printf("%s %s in %s%s · log: tack logs %s\n", mark, rec.Status, logx.FormatDuration(rec.Duration()), reason, rec.ID)
 	if rec.Status == state.StatusRollbackFailed {
-		c.printf("  intervention manuelle requise : la production est dans un état incertain (log complet : %s)\n", logPath)
+		c.printf("  manual action required: production is in an uncertain state (full log: %s)\n", logPath)
 	}
 }

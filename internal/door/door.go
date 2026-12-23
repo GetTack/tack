@@ -85,7 +85,7 @@ func (d *Door) open() error {
 	}
 	l, err := net.Listen("unix", d.cfg.Socket)
 	if err != nil {
-		return fmt.Errorf("socket de commande : %w", err)
+		return fmt.Errorf("control socket: %w", err)
 	}
 	d.control = l
 	return os.Chmod(d.cfg.Socket, socketPerm)
@@ -97,7 +97,7 @@ func removeStaleSocket(path string) error {
 	conn, err := net.DialTimeout("unix", path, controlTimeout)
 	if err == nil {
 		_ = conn.Close()
-		return errors.New("une porte tourne déjà pour ce projet")
+		return errors.New("a door is already running for this project")
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -148,7 +148,7 @@ func (d *Door) serveTCP() {
 		}
 		if err != nil {
 			// Par exemple, trop de fichiers ouverts : la porte doit survivre.
-			d.logf("connexion refusée : %v", err)
+			d.logf("connection refused: %v", err)
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
@@ -226,7 +226,7 @@ func (d *Door) handleControl(conn net.Conn) {
 	}
 	if req.Port != 0 {
 		if before := d.port.Swap(int64(req.Port)); before != int64(req.Port) {
-			d.logf("bascule : port %d → %d", before, req.Port)
+			d.logf("switch: port %d → %d", before, req.Port)
 		}
 	}
 	if req.ForgetOthers && d.udp != nil {

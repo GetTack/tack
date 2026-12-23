@@ -14,7 +14,7 @@ func NotifyTest(opts Options) int {
 		return code
 	}
 	if len(s.proj.Notify.Channels) == 0 {
-		s.con.printf("✗ aucun canal dans notify.channels\n")
+		s.con.printf("✗ no channel in notify.channels\n")
 		return ExitFailed
 	}
 	// Hors déploiement, seule TACK_NAME a une valeur ; les autres variables
@@ -33,7 +33,7 @@ func NotifyTest(opts Options) int {
 	code := ExitSucceeded
 	for _, r := range d.Test(s.proj.Name, hostname()) {
 		if r.Err != nil {
-			s.con.printf("✗ %s : %v\n", r.Channel, r.Err)
+			s.con.printf("✗ %s: %v\n", r.Channel, r.Err)
 			code = ExitFailed
 			continue
 		}

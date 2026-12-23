@@ -366,7 +366,7 @@ func (m *model) pressLogs(k string) tea.Cmd {
 		return cmd
 	case "/":
 		m.input = &input{
-			label:  "Filtrer : ",
+			label:  "Filter: ",
 			value:  m.filter,
 			change: func(v string) { m.filter, m.scroll = v, 0 },
 			accept: func(string) tea.Cmd { return nil },
@@ -380,7 +380,7 @@ func (m *model) pressLogs(k string) tea.Cmd {
 
 func (m *model) askScanDir() {
 	m.input = &input{
-		label: "Chercher des tack.yml dans : ",
+		label: "Look for tack.yml files in: ",
 		value: m.defaultScanDir(),
 		accept: func(dir string) tea.Cmd {
 			if dir == "" || m.loadingInventory {

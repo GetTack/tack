@@ -36,7 +36,7 @@ func Deploy(opts DeployOptions) int {
 	}
 	history, err := s.store.List()
 	if err != nil {
-		s.con.printf("✗ historique illisible : %v\n", err)
+		s.con.printf("✗ cannot read the history: %v\n", err)
 		return ExitInternal
 	}
 	d := &deployment{session: s, steps: s.proj.Steps}
@@ -59,7 +59,7 @@ func Deploy(opts DeployOptions) int {
 	return s.finish()
 }
 
-var errPullWithoutGit = errors.New("--pull et git.pull demandent un dépôt Git : le projet n'est pas dans un dépôt")
+var errPullWithoutGit = errors.New("--pull and git.pull need a Git repository: the project is not in one")
 
 // resolveSource vérifie le dépôt Git et, avec --pull ou git.pull, le met à
 // jour en avance rapide. Si HEAD a changé, tack.yml est relu : c'est la
@@ -68,7 +68,7 @@ func (s *session) resolveSource(opts DeployOptions) (gitx.Source, int) {
 	ctx := s.intr.ctx
 	fail := func(err error) (gitx.Source, int) {
 		if ctx.Err() != nil {
-			s.con.printf("✗ interrompu avant le déploiement\n")
+			s.con.printf("✗ interrupted before the deployment\n")
 			return gitx.Source{}, ExitAborted
 		}
 		s.con.printf("✗ %v\n", err)
@@ -79,7 +79,7 @@ func (s *session) resolveSource(opts DeployOptions) (gitx.Source, int) {
 		return fail(err)
 	}
 	if src.Dirty && !opts.AllowDirty {
-		return fail(errors.New("des fichiers suivis par Git sont modifiés : commitez-les, ou relancez avec --allow-dirty"))
+		return fail(errors.New("files tracked by Git are modified: commit them, or run again with --allow-dirty"))
 	}
 	if opts.Pull || s.proj.Git.Pull {
 		if src.SHA == "" {
@@ -94,7 +94,7 @@ func (s *session) resolveSource(opts DeployOptions) (gitx.Source, int) {
 			if src, err = gitx.Inspect(ctx, s.proj.Dir); err != nil {
 				return fail(err)
 			}
-			s.con.printf("↓ %s/%s : %s → %s\n", s.proj.Git.Remote, s.proj.Git.Branch, before, src.ShortSHA())
+			s.con.printf("↓ %s/%s: %s → %s\n", s.proj.Git.Remote, s.proj.Git.Branch, before, src.ShortSHA())
 			if code := s.reloadConfig(); code != 0 {
 				return src, code
 			}
@@ -112,7 +112,7 @@ func (s *session) reloadConfig() int {
 		return code
 	}
 	if s.proj.Name != name {
-		s.con.printf("✗ le nom du projet a changé (%s → %s) avec la mise à jour : relancez tack deploy\n", name, s.proj.Name)
+		s.con.printf("✗ the project name changed (%s → %s) with the update: run tack deploy again\n", name, s.proj.Name)
 		return ExitConfig
 	}
 	return 0
@@ -150,7 +150,7 @@ func (d *deployment) run() {
 
 func (d *deployment) runToStatus() {
 	rec := d.rec
-	globalTimeout := fmt.Errorf("délai global dépassé (timeout: %s)", logx.FormatDuration(d.proj.Timeout))
+	globalTimeout := fmt.Errorf("overall time limit exceeded (timeout: %s)", logx.FormatDuration(d.proj.Timeout))
 	ctx, cancel := context.WithTimeoutCause(d.intr.ctx, d.proj.Timeout, globalTimeout)
 	defer cancel()
 
@@ -165,35 +165,35 @@ func (d *deployment) runToStatus() {
 		// L'ancienne version a pu être arrêtée : revenir en arrière couperait
 		// la production.
 		rec.Status = state.StatusSucceeded
-		d.addWarning(fmt.Sprintf("%v après la confirmation de la nouvelle version, qui reste en production : les étapes suivantes n'ont pas été terminées, l'ancienne version peut encore tourner", f.err))
+		d.addWarning(fmt.Sprintf("%v after the new version was confirmed, so it stays live: the remaining steps were not finished, and the old version may still be running", f.err))
 		return
 	}
 	rec.Reason = f.reason
 	rec.FailedStep = f.step
 	rec.Error = f.err.Error()
 	if f.step != "" {
-		rec.Error = f.step + " : " + rec.Error
+		rec.Error = f.step + ": " + rec.Error
 	}
 	interrupted := f.reason != state.ReasonStepFailed
 	switch {
 	case bothFail:
 		rec.Status = state.StatusFailed
-		d.addWarning(fmt.Sprintf("les deux versions échouent : le trafic reste sur %s, et la version précédente tourne encore (emplacement %s)", rec.Tag, rec.PreviousSlot))
+		d.addWarning(fmt.Sprintf("both versions are failing: traffic stays on %s, and the previous version is still running (slot %s)", rec.Tag, rec.PreviousSlot))
 	case interrupted && !rec.Activated:
 		rec.Status = state.StatusAborted
 	case interrupted && d.targetTag == "":
 		rec.Status = state.StatusAborted
-		d.addWarning("interrompu après le début de l'activation, sans version précédente à restaurer : état de la production incertain")
+		d.addWarning("interrupted after activation started, with no previous version to restore: the state of production is uncertain")
 	case interrupted:
 		d.rollback()
 	case f.onFail != config.OnFailRollback:
 		rec.Status = state.StatusFailed
 		if rec.Activated {
-			d.addWarning("une étape d'activation a été exécutée avant l'échec : la production peut tourner sur la nouvelle version")
+			d.addWarning("an activation step ran before the failure: production may be running the new version")
 		}
 	case d.targetTag == "":
 		rec.Status = state.StatusFailed
-		rec.Error += " ; aucune version précédente : rollback impossible"
+		rec.Error += "; no previous version: cannot roll back"
 	default:
 		d.rollback()
 	}
@@ -217,7 +217,7 @@ func (d *deployment) runSteps(ctx context.Context, globalTimeout error) *failure
 			skipPending(results)
 			return &failure{step: step.Name, err: err, reason: interruptionReason(ctx, globalTimeout)}
 		case step.OnFail == config.OnFailContinue:
-			d.addWarning(fmt.Sprintf("étape %s en échec, ignoré (on_fail: continue) : %v", step.Name, err))
+			d.addWarning(fmt.Sprintf("step %s failed, ignored (on_fail: continue): %v", step.Name, err))
 			continue
 		}
 		skipPending(results)
@@ -234,9 +234,9 @@ func (d *deployment) execStep(ctx context.Context, indent string, res *state.Ste
 	res.StartedAt = &started
 	d.save()
 	d.con.stepStart(indent, step.Name)
-	d.log.Event(step.Name, "début")
+	d.log.Event(step.Name, "start")
 
-	stepTimeout := fmt.Errorf("délai de l'étape dépassé (timeout: %s)", logx.FormatDuration(step.Timeout))
+	stepTimeout := fmt.Errorf("step time limit exceeded (timeout: %s)", logx.FormatDuration(step.Timeout))
 	ctx, cancel := context.WithTimeoutCause(ctx, step.Timeout, stepTimeout)
 	defer cancel()
 	slot := d.stepSlot(step)
@@ -254,9 +254,9 @@ func (d *deployment) execStep(ctx context.Context, indent string, res *state.Ste
 			Output: out.Stdout,
 		}, func(attempt int, err error) {
 			if err == nil {
-				d.log.Note(step.Name, fmt.Sprintf("check %s : réussi (tentative %d/%d)", kind, attempt, step.Check.Retries))
+				d.log.Note(step.Name, fmt.Sprintf("check %s passed (attempt %d/%d)", kind, attempt, step.Check.Retries))
 			} else {
-				d.log.Note(step.Name, fmt.Sprintf("check %s : tentative %d/%d : %v", kind, attempt, step.Check.Retries, err))
+				d.log.Note(step.Name, fmt.Sprintf("check %s failed (attempt %d/%d): %v", kind, attempt, step.Check.Retries, err))
 			}
 		})
 	}
@@ -271,9 +271,9 @@ func (d *deployment) execStep(ctx context.Context, indent string, res *state.Ste
 		err = &maskedError{msg: res.Error, err: err}
 	}
 	d.save()
-	summary := fmt.Sprintf("%s en %s", res.Status, logx.FormatDuration(res.Duration()))
+	summary := fmt.Sprintf("%s in %s", res.Status, logx.FormatDuration(res.Duration()))
 	if res.Error != "" {
-		summary += " : " + res.Error
+		summary += ": " + res.Error
 	}
 	d.log.Event(step.Name, summary)
 	d.con.stepEnd(indent, res, out.Tail())

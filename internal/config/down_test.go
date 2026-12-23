@@ -41,14 +41,15 @@ func TestDownSteps(t *testing.T) {
 
 func TestDownRejectsInvalidConfig(t *testing.T) {
 	for name, c := range map[string]struct{ yml, want string }{
-		"avec release":           {validRelease + "down: {steps: [{name: x, run: x}]}\n", "interdit avec release"},
-		"retour en arrière":      {stepsOnly + "down: {steps: [{name: x, run: x, on_fail: rollback}]}\n", "pas de sens"},
-		"sans étape":             {stepsOnly + "down: {steps: []}\n", "au moins une étape"},
-		"nom déjà pris":          {stepsOnly + "down: {steps: [{name: up, run: x}]}\n", "déjà utilisé"},
-		"compose/stop hors down": {"version: 1\nname: app\nsteps: [{uses: compose/stop}]\n", "réservé au bloc down"},
-		"compose/up dans down":   {stepsOnly + "down: {steps: [{uses: compose/up}]}\n", "interdit dans le bloc down"},
-		"commande du modèle":     {"version: 1\nname: app\nsteps: [{name: up, run: A_REMPLACER}]\n", "commande du modèle"},
-		"arrêt laissé tel quel":  {stepsOnly + "down: {steps: [{name: x, run: A_REMPLACER}]}\n", "commande du modèle"},
+		"avec release":           {validRelease + "down: {steps: [{name: x, run: x}]}\n", "not allowed with release"},
+		"retour en arrière":      {stepsOnly + "down: {steps: [{name: x, run: x, on_fail: rollback}]}\n", "makes no sense"},
+		"sans étape":             {stepsOnly + "down: {steps: []}\n", "at least one step"},
+		"nom déjà pris":          {stepsOnly + "down: {steps: [{name: up, run: x}]}\n", "already used"},
+		"compose/stop hors down": {"version: 1\nname: app\nsteps: [{uses: compose/stop}]\n", "reserved for the down block"},
+		"compose/up dans down":   {stepsOnly + "down: {steps: [{uses: compose/up}]}\n", "not allowed in the down block"},
+		"ancien modèle":          {"version: 1\nname: app\nsteps: [{name: up, run: A_REMPLACER}]\n", "template command"},
+		"commande du modèle":     {"version: 1\nname: app\nsteps: [{name: up, run: REPLACE_ME}]\n", "template command"},
+		"arrêt laissé tel quel":  {stepsOnly + "down: {steps: [{name: x, run: A_REMPLACER}]}\n", "template command"},
 	} {
 		_, _, err := config.Load(project(t, c.yml, nil), config.Options{SkipDocker: true})
 		var invalid *config.ValidationError

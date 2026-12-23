@@ -13,7 +13,7 @@ import (
 )
 
 // ErrLocked signale un verrou détenu par un autre processus.
-var ErrLocked = errors.New("un déploiement de ce projet est déjà en cours")
+var ErrLocked = errors.New("a deployment of this project is already running")
 
 // lockPollInterval est la période de réessai de Store.Lock.
 const lockPollInterval = 500 * time.Millisecond
@@ -45,17 +45,17 @@ func (s *Store) TryLock() (*Lock, error) {
 		}
 	case errors.Is(err, fs.ErrExist):
 		if f, err = os.OpenFile(s.lockPath(), os.O_RDWR, 0); err != nil {
-			return nil, fmt.Errorf("ouverture du verrou : %w", err)
+			return nil, fmt.Errorf("opening the lock: %w", err)
 		}
 	default:
-		return nil, fmt.Errorf("création du verrou : %w", err)
+		return nil, fmt.Errorf("creating the lock: %w", err)
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		f.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
 			return nil, ErrLocked
 		}
-		return nil, fmt.Errorf("flock : %w", err)
+		return nil, fmt.Errorf("flock: %w", err)
 	}
 	return &Lock{f: f}, nil
 }

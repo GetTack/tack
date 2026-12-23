@@ -113,11 +113,11 @@ func TestInstallRefusesWhatIsNotTheSignedVersion(t *testing.T) {
 		says  string
 		want  string
 	}{
-		{"archive modifiée", func(r *release) { r.files["tack_linux_amd64.tar.gz"] = []byte("autre") }, "0.2.0", "somme SHA-256"},
+		{"archive modifiée", func(r *release) { r.files["tack_linux_amd64.tar.gz"] = []byte("autre") }, "0.2.0", "wrong SHA-256 checksum"},
 		{"sommes modifiées", func(r *release) { r.files["SHA256SUMS"] = append(r.files["SHA256SUMS"], '\n') }, "0.2.0", "signature"},
-		{"signature absente", func(r *release) { delete(r.files, "SHA256SUMS.minisig") }, "0.2.0", "statut 404"},
-		{"signature vide", func(r *release) { r.files["SHA256SUMS.minisig"] = nil }, "0.2.0", "format inattendu"},
-		{"autre algorithme", func(r *release) { r.sign("Ed") }, "0.2.0", "format inattendu"},
+		{"signature absente", func(r *release) { delete(r.files, "SHA256SUMS.minisig") }, "0.2.0", "status 404"},
+		{"signature vide", func(r *release) { r.files["SHA256SUMS.minisig"] = nil }, "0.2.0", "unexpected format"},
+		{"autre algorithme", func(r *release) { r.sign("Ed") }, "0.2.0", "unexpected format"},
 		{"autre clé", func(r *release) {
 			_, r.private, _ = ed25519.GenerateKey(rand.Reader)
 			r.sign("ED")
@@ -125,7 +125,7 @@ func TestInstallRefusesWhatIsNotTheSignedVersion(t *testing.T) {
 		{"commentaire modifié", func(r *release) {
 			r.files["SHA256SUMS.minisig"] = bytes.Replace(r.files["SHA256SUMS.minisig"], []byte("timestamp:1"), []byte("timestamp:2"), 1)
 		}, "0.2.0", "signature"},
-		{"ancienne version signée", func(*release) {}, "0.1.0", "se dit « tack 0.1.0 »"},
+		{"ancienne version signée", func(*release) {}, "0.1.0", `says it is "tack 0.1.0"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,77 +1,77 @@
 # tack
 
-`tack` remplace une suite de commandes de déploiement manuelles par une seule commande, `tack deploy`.
+`tack` replaces a series of manual deployment commands with a single one, `tack deploy`.
 
-Il lit un fichier versionné `tack.yml`, exécute les étapes dans l'ordre et vérifie que chacune a vraiment produit le résultat attendu (checks HTTP, TCP, conteneur, Compose, commande). Il revient automatiquement à la version précédente en cas d'échec ou d'interruption, puis prévient par Discord, Slack, Telegram, ntfy ou webhook.
+It reads a versioned `tack.yml` file, runs the steps in order and checks that each one really produced the expected result (HTTP, TCP, container, Compose or command checks). It goes back to the previous version automatically when something fails or is interrupted, then notifies you through Discord, Slack, Telegram, ntfy or a webhook.
 
 ```
 $ tack deploy
 kalendoo · a1b2c3d (main) · srv2
-▸ build ............................ OK 1m01s
-▸ migrate .......................... OK 3s
-▸ up ............................... FAILED 34s
-  check http : statut 502 (attendu : 200) après 10 tentatives
-↺ rollback vers e4f5a6b
-  ▸ up-previous ...................... OK 9s
-✗ ROLLED_BACK en 1m42s (step_failed) · log : tack logs 20261214-153012-a1b2c3d
+▸ build ................................. OK 1m01s
+▸ migrate ............................... OK 3s
+▸ up .................................... FAILED 34s
+  check http: status 502 (expected: 200) after 10 attempts
+↺ rollback to e4f5a6b
+  ▸ up-previous ......................... OK 9s
+✗ ROLLED_BACK in 1m42s (step_failed) · log: tack logs 20261214-153012-a1b2c3d
 ```
 
-## Principes
+## Principles
 
-- **Un binaire, un fichier, une commande.** Pas d'agent, pas de base de données, pas d'interface web : l'interface est dans le terminal.
-- **La logique de déploiement vit dans le dépôt** (`tack.yml`). Les secrets restent hors du dépôt (`env_file`).
-- **Explicite plutôt que magique.** tack n'invente aucune étape. Un rollback n'existe que s'il est décrit, ou fourni par la section `compose` ou `release`, et `tack plan` l'affiche toujours.
-- **Agnostique.** tack exécute des commandes shell. Docker est le cas principal, pas une obligation.
-- **Échouer bruyamment.** Chaque issue a son code de sortie, chaque déploiement a son log complet et sa notification.
+- **One binary, one file, one command.** No agent, no database, no web interface: the interface is in the terminal.
+- **The deployment logic lives in the repository** (`tack.yml`). Secrets stay out of it (`env_file`).
+- **Explicit rather than magic.** tack never makes up a step. A rollback only exists if you describe it, or if the `compose` or `release` section provides it, and `tack plan` always shows it.
+- **Agnostic.** tack runs shell commands. Docker is the main use case, not a requirement.
+- **Fail loudly.** Every outcome has its exit code, every deployment has its full log and its notification.
 
-### Et les autres outils ?
+### What about other tools?
 
-- [Kamal](https://kamal-deploy.org) pilote des conteneurs sur des serveurs distants, depuis votre machine, avec son propre proxy.
-- [Coolify](https://coolify.io) est une plateforme auto-hébergée avec une interface web.
-- Tako CLI installe un agent sur chaque serveur et gère un proxy, un réseau maillé WireGuard et plusieurs serveurs.
+- [Kamal](https://kamal-deploy.org) drives containers on remote servers, from your machine, with its own proxy.
+- [Coolify](https://coolify.io) is a self-hosted platform with a web interface.
+- Tako CLI installs an agent on each server and manages a proxy, a WireGuard mesh network and several servers.
 
-tack reste plus petit : il s'exécute **sur** le serveur, à la demande (à la main, ou en SSH depuis la CI), et ne laisse rien tourner entre deux déploiements, sauf la [porte](docs/blue-green.md) si vous l'utilisez. Il ne gère pas plusieurs serveurs.
+tack stays smaller: it runs **on** the server, on demand (by hand, or over SSH from CI), and leaves nothing running between two deployments, except the [door](docs/blue-green.md) if you use it. It does not manage several servers.
 
 ## Installation
 
-Linux amd64 ou arm64, avec `curl`, `tar`, `sha256sum` et `git`. Lancez la commande en root ou avec un compte qui a `sudo` :
+Linux amd64 or arm64, with `curl`, `tar`, `sha256sum` and `git`. Run the command as root or with an account that has `sudo`:
 
 ```sh
 curl -fsSL https://tack.naosis.me/install.sh | sh
-# version figée :
+# pinned version:
 curl -fsSL https://tack.naosis.me/install.sh | sh -s -- --version 0.1.0
 ```
 
-Le script installe `/usr/local/bin/tack` et crée le groupe système `tack`, `/etc/tack` (`root:tack 0750`, pour les secrets) et `/var/lib/tack` (`root:tack 2770`, pour l'historique). Il propose ensuite d'ajouter votre compte au groupe `tack`.
+The script installs `/usr/local/bin/tack` and creates the `tack` system group, `/etc/tack` (`root:tack 0750`, for secrets) and `/var/lib/tack` (`root:tack 2770`, for the history). It then offers to add your account to the `tack` group.
 
-Il vérifie la somme SHA-256 de l'archive. Si `minisign` est installé, il vérifie aussi la signature de `SHA256SUMS`. Il n'installe jamais Docker et ne touche ni à SSH, ni au pare-feu, ni aux services. 
+It checks the SHA-256 sum of the archive. If `minisign` is installed, it also checks the signature of `SHA256SUMS`. It never installs Docker and never touches SSH, the firewall or services.
 
-### Mise à jour
+### Updating
 
 ```sh
-sudo tack update          # installe la dernière version
-tack update --check       # dit seulement si elle existe
+sudo tack update          # installs the latest version
+tack update --check       # only says whether there is one
 ```
 
-`tack update` télécharge la version depuis GitHub Releases et vérifie toujours sa signature, sans avoir besoin de `minisign`. En cas de doute, l'ancienne version reste en place. Un `tack door` déjà lancé garde l'ancienne version jusqu'à son redémarrage. Relancer `install.sh` met aussi tack à jour ; c'est le seul moyen depuis la 0.1.0.
+`tack update` downloads the version from GitHub Releases and always checks its signature, without needing `minisign`. If anything looks wrong, the old version stays in place. A `tack door` that is already running keeps the old version until it restarts. Running `install.sh` again also updates tack; it is the only way from 0.1.0.
 
-L'interface demande à GitHub, à chaque ouverture, si une version plus récente existe. `TACK_NO_UPDATE_CHECK=1` l'en empêche.
+The interface asks GitHub, each time it opens, whether there is a newer version. `TACK_NO_UPDATE_CHECK=1` prevents that.
 
-`curl | sh` revient à faire confiance à `tack.naosis.me`.
+`curl | sh` means trusting `tack.naosis.me`.
 
-### Installation manuelle
+### Manual installation
 
-Pour ne pas faire confiance au serveur de téléchargement :
+If you would rather not trust the download server:
 
 ```sh
-# 1. Lire le script et vérifier sa signature
+# 1. Read the script and check its signature
 curl -fsSLO https://tack.naosis.me/install.sh
 curl -fsSLO https://tack.naosis.me/install.sh.minisig
 minisign -Vm install.sh -P RWQ2x6DLm0vW6V/SOdFXOrSk+cgV5ZWn29xQtwWEjRyLfxybgveMHU1U
 less install.sh
 sh install.sh
 
-# 2. Ou sans script, depuis GitHub Releases
+# 2. Or without the script, from GitHub Releases
 curl -fsSLO https://github.com/gettack/tack/releases/latest/download/tack_linux_amd64.tar.gz
 curl -fsSLO https://github.com/gettack/tack/releases/latest/download/SHA256SUMS
 curl -fsSLO https://github.com/gettack/tack/releases/latest/download/SHA256SUMS.minisig
@@ -85,11 +85,11 @@ sudo install -d -m 2770 -o root -g tack /var/lib/tack
 sudo usermod -aG tack "$USER"
 ```
 
-Pour désinstaller : `sudo tack uninstall`. Avec `--purge`, la commande supprime aussi `/etc/tack` et `/var/lib/tack`, après confirmation.
+To uninstall: `sudo tack uninstall`. With `--purge`, the command also deletes `/etc/tack` and `/var/lib/tack`, after confirmation.
 
-## Démarrage rapide avec Docker Compose
+## Quick start with Docker Compose
 
-Dans `compose.yml`, chaque service versionné doit avoir `${TACK_TAG}` pour tag d'image. C'est ce qui permet de revenir à une version précédente sans reconstruire :
+In `compose.yml`, the image of each versioned service must be tagged with `${TACK_TAG}`. This is what makes it possible to go back to a previous version without rebuilding:
 
 ```yaml
 services:
@@ -102,16 +102,16 @@ services:
     image: postgres:16
 ```
 
-Puis, dans le dépôt :
+Then, in the repository:
 
 ```sh
-tack init        # génère tack.yml à partir de compose.yml
-tack validate    # vérifie tack.yml, env_file et le fichier compose
-tack plan        # montre ce qui serait fait, sans rien exécuter
-tack deploy      # déploie
+tack init        # generates tack.yml from compose.yml
+tack validate    # checks tack.yml, env_file and the compose file
+tack plan        # shows what would be done, without running anything
+tack deploy      # deploys
 ```
 
-Le `tack.yml` minimal pour Compose :
+The minimal `tack.yml` for Compose:
 
 ```yaml
 version: 1
@@ -130,47 +130,47 @@ steps:
     reversible: false
   - uses: compose/up
   - uses: compose/prune
-# Pas de bloc rollback : compose/rollback est utilisé par défaut.
+# No rollback block: compose/rollback is used by default.
 ```
 
 ## tack.yml
 
 ```yaml
-version: 1                        # requis, seule valeur acceptée
-name: kalendoo                    # requis : a-z, 0-9, -, 2 à 40 caractères, unique par serveur
-env_file: /etc/tack/kalendoo.env  # CLE=valeur, chemin absolu, jamais lisible par tous
-timeout: 30m                      # durée maximale des étapes (défaut 30m)
+version: 1                        # required, only accepted value
+name: kalendoo                    # required: a-z, 0-9, -, 2 to 40 characters, unique per server
+env_file: /etc/tack/kalendoo.env  # KEY=value, absolute path, never readable by everyone
+timeout: 30m                      # time limit for all steps (default 30m)
 
 git:
-  remote: origin                  # défaut
-  branch: main                    # défaut
-  pull: false                     # true : fetch + merge --ff-only avant de déployer
+  remote: origin                  # default
+  branch: main                    # default
+  pull: false                     # true: fetch + merge --ff-only before deploying
 
 steps:
   - name: build
-    run: docker compose build     # lancé par /bin/sh, précédé de set -e
-    timeout: 10m                  # run + check (défaut 10m)
+    run: docker compose build     # run by /bin/sh, preceded by set -e
+    timeout: 10m                  # run + check (default 10m)
 
   - name: migrate
     run: docker compose run --rm api npm run migrate
-    reversible: false             # le rollback avertira qu'il ne l'annule pas
+    reversible: false             # the rollback will warn that it does not undo it
 
   - name: up
     run: docker compose up -d
     check:
       http:
         url: http://127.0.0.1:3000/health
-        status: 200               # entier ou liste
-        contains: ok              # optionnel
-      retries: 10                 # défaut 10
-      interval: 3s                # défaut 3s
-      start_period: 5s            # défaut 0s
-      attempt_timeout: 5s         # défaut 5s
-    on_fail: rollback             # étape d'activation
+        status: 200               # integer or list
+        contains: ok              # optional
+      retries: 10                 # default 10
+      interval: 3s                # default 3s
+      start_period: 5s            # default 0s
+      attempt_timeout: 5s         # default 5s
+    on_fail: rollback             # activation step
 
   - name: cleanup
     run: docker image prune -f
-    on_fail: continue             # avertissement, on continue
+    on_fail: continue             # a warning, and it goes on
 
 rollback:
   steps:
@@ -179,7 +179,7 @@ rollback:
       check:
         http: { url: http://127.0.0.1:3000/health, status: 200 }
 
-down:                             # ce que lance tack down
+down:                             # what tack down runs
   steps:
     - name: stop
       run: docker compose stop
@@ -194,182 +194,184 @@ history:
   keep: 20
 ```
 
-Champs d'une étape :
+Fields of a step:
 
-| Champ | Défaut | Rôle |
+| Field | Default | Purpose |
 |---|---|---|
-| `name` | requis, sauf avec `uses` | unique, `[a-z0-9-]` |
-| `run` | | script shell (`set -e`). Optionnel si l'étape a un `check` ou un `uses` |
-| `uses` | | raccourci `compose/*`, exclusif avec `run` |
-| `workdir` | dossier du projet | relatif ou absolu |
-| `env` | | variables propres à l'étape |
-| `timeout` | `10m` | durée maximale de `run` + `check` |
-| `check` | | lancé seulement si `run` a réussi |
-| `on_fail` | `abort` | `abort`, `rollback` (étape d'activation) ou `continue` |
-| `reversible` | `true` | informatif : le rollback signale qu'une étape `false` exécutée n'est pas annulée |
+| `name` | required, except with `uses` | unique, `[a-z0-9-]` |
+| `run` | | shell script (`set -e`). Optional if the step has a `check` or a `uses` |
+| `uses` | | `compose/*` shortcut, cannot be combined with `run` |
+| `workdir` | project directory | relative or absolute |
+| `env` | | variables for this step only |
+| `timeout` | `10m` | time limit for `run` + `check` |
+| `check` | | only runs if `run` succeeded |
+| `on_fail` | `abort` | `abort`, `rollback` (activation step) or `continue` |
+| `reversible` | `true` | informative: the rollback reports that a `false` step that ran is not undone |
 
-Checks : chaque check contient exactement un type.
+Checks: each check contains exactly one type.
 
-| Type | Paramètres | Réussit si |
+| Type | Parameters | Succeeds if |
 |---|---|---|
-| `http` | `url`, `method` (`GET`), `status` (`200`), `contains`, `headers`, `insecure` | statut attendu et corps contenant `contains`. Les redirections ne sont pas suivies, aucun proxy n'est utilisé |
-| `tcp` | `host` (`127.0.0.1`), `port` | la connexion s'établit |
-| `container` | `name`, `state` (`running` ou `healthy`) | état lu par `docker inspect` |
-| `compose` | `services` (liste ou `all`), `state` | tous les conteneurs des services sont dans l'état attendu |
-| `command` | `run` | code de sortie 0 |
+| `http` | `url`, `method` (`GET`), `status` (`200`), `contains`, `headers`, `insecure` | the status is expected and the body contains `contains`. Redirects are not followed, no proxy is used |
+| `tcp` | `host` (`127.0.0.1`), `port` | the connection is established |
+| `container` | `name`, `state` (`running` or `healthy`) | state read with `docker inspect` |
+| `compose` | `services` (list or `all`), `state` | every container of the services is in the expected state |
+| `command` | `run` | exit code 0 |
 
 ### Variables
 
-Chaque étape reçoit l'environnement du processus, puis `env_file`, puis les variables intégrées, puis l'`env` de l'étape. En cas de conflit, la dernière source l'emporte.
+Each step receives the process environment, then `env_file`, then the built-in variables, then the `env` of the step. When they conflict, the last source wins.
 
-| Variable | Valeur |
+| Variable | Value |
 |---|---|
-| `TACK_NAME` | nom du projet |
-| `TACK_ID` | identifiant du déploiement (`20261214-153012-a1b2c3d`) |
-| `TACK_SHA`, `TACK_SHA_SHORT` | commit déployé ; vides sans dépôt Git |
-| `TACK_TAG` | SHA court, ou date du déploiement sans dépôt Git (`20261223-021500`) ; pendant un rollback, le tag de la version restaurée ; pendant un arrêt, celui de la version arrêtée |
-| `TACK_PREVIOUS_TAG` | version remplacée |
-| `TACK_BRANCH` | branche courante |
-| `TACK_KIND` | `deploy`, `rollback` ou `down` |
-| `TACK_TRIGGERED_BY` | compte Linux qui a lancé tack, établi par le système (`$USER` est ignoré) |
+| `TACK_NAME` | project name |
+| `TACK_ID` | deployment identifier (`20261214-153012-a1b2c3d`) |
+| `TACK_SHA`, `TACK_SHA_SHORT` | deployed commit; empty without a Git repository |
+| `TACK_TAG` | short SHA, or the deployment date without a Git repository (`20261223-021500`); during a rollback, the tag of the restored version; during a stop, that of the stopped version |
+| `TACK_PREVIOUS_TAG` | replaced version |
+| `TACK_BRANCH` | current branch |
+| `TACK_KIND` | `deploy`, `rollback` or `down` |
+| `TACK_TRIGGERED_BY` | Linux account that started tack, established by the system (`$USER` is ignored) |
 
-tack n'interpole pas `run` : c'est le shell qui développe `$VAR`. tack interpole `${VAR}` uniquement dans les champs non shell, c'est-à-dire les paramètres de `check` (sauf `command`) et les champs de `notify`. `$$` y donne un `$` littéral, et une variable inconnue est une erreur de validation.
+tack does not interpolate `run`: the shell expands `$VAR`. tack only interpolates `${VAR}` in non-shell fields, meaning the parameters of `check` (except `command`) and the fields of `notify`. There, `$$` gives a literal `$`, and an unknown variable is a validation error.
 
-### Raccourcis Compose
+### Compose shortcuts
 
-| Raccourci | Effet | `on_fail` par défaut |
+| Shortcut | Effect | Default `on_fail` |
 |---|---|---|
 | `compose/pull` | `docker compose pull <services>` | `abort` |
-| `compose/build` | `docker compose build <services>` (images taguées `TACK_TAG`) | `abort` |
-| `compose/up` | `up -d --no-build`, puis attend que les services soient dans l'état `compose.health` (limite `health_timeout`, 2m par défaut). Étape d'activation | `rollback` |
-| `compose/rollback` | comme `up`, avec `TACK_TAG` = la cible. Réservé au bloc `rollback` | |
-| `compose/stop` | `docker compose stop` : arrête tous les services du fichier, sans rien supprimer. Réservé au bloc `down` | `abort` |
-| `compose/prune` | supprime les images des services au-delà de `keep_images` | `continue` |
+| `compose/build` | `docker compose build <services>` (images tagged with `TACK_TAG`) | `abort` |
+| `compose/up` | `up -d --no-build`, then waits for the services to reach the `compose.health` state (limit `health_timeout`, 2m by default). Activation step | `rollback` |
+| `compose/rollback` | like `up`, with `TACK_TAG` = the target. Reserved for the `rollback` block | |
+| `compose/stop` | `docker compose stop`: stops every service in the file, without deleting anything. Reserved for the `down` block | `abort` |
+| `compose/prune` | deletes images of the services beyond `keep_images` | `continue` |
 
-Une étape `uses` peut surcharger `name`, `timeout`, `on_fail`, `check` et `env`, mais pas `run`.
+A `uses` step can override `name`, `timeout`, `on_fail`, `check` and `env`, but not `run`.
 
-`tack validate` refuse un service versionné dont l'image n'a pas `${TACK_TAG}` pour tag. Il refuse aussi `health: healthy` pour un service sans healthcheck déclaré dans le fichier compose : un `HEALTHCHECK` défini dans le Dockerfile n'est pas détecté.
+`tack validate` refuses a versioned service whose image is not tagged with `${TACK_TAG}`. It also refuses `health: healthy` for a service without a healthcheck declared in the compose file: a `HEALTHCHECK` defined in the Dockerfile is not detected.
 
-`compose/prune` ne supprime que des tags construits par tack, c'est-à-dire présents dans l'historique. Il garde toujours la version en cours, la version en production et la cible de rollback.
+`compose/prune` only deletes tags built by tack, meaning those present in the history. It always keeps the current version, the live version and the rollback target.
 
-> ⚠ **`docker image prune -a` casse le rollback** : il supprime les images des versions précédentes. Utilisez `compose/prune`, ou `docker image prune` sans `-a`.
+> ⚠ **`docker image prune -a` breaks rollback**: it deletes the images of previous versions. Use `compose/prune`, or `docker image prune` without `-a`.
 
-### Essai à côté de la production : `release`
+### Trial alongside production: `release`
 
-Avec la section `release`, la nouvelle version démarre **à côté** de l'ancienne, sans recevoir de trafic. Si elle répond, tack bascule le trafic sans rien redémarrer, la surveille, puis arrête l'ancienne. Sinon, il la retire : la production n'a pas été touchée.
+With the `release` section, the new version starts **alongside** the old one, without receiving traffic. If it responds, tack switches the traffic without restarting anything, watches it, then stops the old one. Otherwise it removes it: production was never touched.
 
 ```yaml
 steps:
   - uses: release
 
 release:
-  ports: [3001, 3002]             # un port local par emplacement (a, b)
-  door:                           # la porte de tack, lancée par « tack door »
+  ports: [3001, 3002]             # one local port per slot (a, b)
+  door:                           # tack's door, started by "tack door"
     listen: 0.0.0.0:3000
-    protocols: [tcp]              # tcp (défaut), udp ou les deux
-  # switch: ./deploy/switch.sh    # à la place de door : votre propre bascule
-  start: ./deploy/start.sh        # reçoit TACK_SLOT, TACK_PORT et TACK_TAG
-  stop: ./deploy/stop.sh          # doit réussir même si rien ne tourne
-  check:                          # sur l'essai, avant la bascule
+    protocols: [tcp]              # tcp (default), udp or both
+  # switch: ./deploy/switch.sh    # instead of door: your own switch
+  start: ./deploy/start.sh        # receives TACK_SLOT, TACK_PORT and TACK_TAG
+  stop: ./deploy/stop.sh          # must succeed even when nothing is running
+  check:                          # on the trial, before the switch
     http: { url: "http://127.0.0.1:${TACK_PORT}/health" }
-  watch: 30s                      # surveillance après la bascule (défaut 30s)
-  watch_failures: 3               # échecs de suite avant de revenir (défaut 3)
-  # live_check: ...               # check de la surveillance (défaut : check)
+  watch: 30s                      # watch after the switch (default 30s)
+  watch_failures: 3               # failures in a row before going back (default 3)
+  # live_check: ...               # check used by the watch (default: check)
 ```
 
-`uses: release` produit quatre étapes : `trial`, `switch`, `watch`, `stop-old`. Pendant `watch`, tack relance son check. Après `watch_failures` échecs de suite, il teste aussi l'ancienne version, qui tourne encore : si elle répond, le trafic y revient ; sinon, rien ne bouge, car la cause est ailleurs. tack ne regarde pas les erreurs reçues par les visiteurs. `TACK_SLOT` et `TACK_PORT` n'existent que dans cette section. Le guide complet, avec et sans Docker, est dans [docs/blue-green.md](docs/blue-green.md).
+`uses: release` produces four steps: `trial`, `switch`, `watch`, `stop-old`. During `watch`, tack keeps running its check. After `watch_failures` failures in a row, it also tests the old version, which is still running: if it responds, traffic goes back to it; otherwise nothing moves, because the cause is elsewhere. tack does not look at the errors your visitors receive. `TACK_SLOT` and `TACK_PORT` only exist in this section. The full guide, with and without Docker, is in [docs/blue-green.md](docs/blue-green.md).
 
-## Commandes
+## Commands
 
-| Commande | Rôle |
+| Command | Purpose |
 |---|---|
-| `tack` | ouvre l'interface |
-| `tack deploy` | déploie le commit courant, ou le dossier tel quel sans dépôt Git |
-| `tack list [--scan DOSSIER]` | projets du serveur : version en production, dernier déploiement, conteneurs de la section `compose` ; `--scan` ajoute ceux jamais déployés |
-| `tack plan` | simulation : source, version en prod, cible de rollback, étapes développées, checks, notifications |
-| `tack validate` | valide `tack.yml` et `env_file` |
-| `tack init` | génère un `tack.yml` (modèle Compose si un fichier compose existe). Le modèle générique contient des `A_REMPLACER` : tack refuse de déployer tant qu'il en reste |
-| `tack rollback [id\|sha] [--yes]` | revient à une version déployée avec succès (confirmation demandée) |
-| `tack down [--yes]` | arrête ce que le projet a déployé (confirmation demandée) |
-| `tack status` | version en production, dernier déploiement, déploiement en cours |
-| `tack history [-n N]` | liste des déploiements |
-| `tack logs [id]` | log d'un déploiement (le dernier par défaut) |
-| `tack door` | fait tourner la porte de `release.door` (à confier à systemd) |
-| `tack notify test` | envoie un message de test à chaque canal |
+| `tack` | opens the interface |
+| `tack deploy` | deploys the current commit, or the directory as it is without a Git repository |
+| `tack list [--scan DIR]` | projects on this server: live version, last deployment, containers of the `compose` section; `--scan` adds those never deployed |
+| `tack plan` | simulation: source, live version, rollback target, expanded steps, checks, notifications |
+| `tack validate` | checks `tack.yml` and `env_file` |
+| `tack init` | generates a `tack.yml` (Compose template if there is a compose file). The generic template contains `REPLACE_ME` markers: tack refuses to deploy while any remain |
+| `tack rollback [id\|sha] [--yes]` | goes back to a version that was deployed successfully (asks for confirmation) |
+| `tack down [--yes]` | stops what the project deployed (asks for confirmation) |
+| `tack status` | live version, last deployment, deployment in progress |
+| `tack history [-n N]` | lists the deployments |
+| `tack logs [id]` | log of a deployment (the latest by default) |
+| `tack door` | runs the door of `release.door` (to be handled by systemd) |
+| `tack notify test` | sends a test message to each channel |
 | `tack version`, `tack uninstall [--purge]` | |
-| `tack update [--check]` | installe la dernière version publiée, après vérification de sa signature |
+| `tack update [--check]` | installs the latest published version, after checking its signature |
 
-Options : `-f/--file`, `--pull`, `--allow-dirty`, `--wait <durée>`, `--no-notify`, `--allow-root`, `-v`, `-y/--yes`, `-n`, `--scan`.
+Options: `-f/--file`, `--pull`, `--allow-dirty`, `--wait <duration>`, `--no-notify`, `--allow-root`, `-v`, `-y/--yes`, `-n`, `--scan`.
 
-`tack` sans commande ne déploie jamais : dans un terminal, il ouvre l'interface ; sans terminal (CI, cron), il refuse avec le code 4.
+`tack` without a command never deploys: in a terminal, it opens the interface; without a terminal (CI, cron), it refuses with code 4.
 
 ### Interface
 
-`tack` montre tous les projets du serveur : version en ligne, commits à déployer, conteneurs et leur charge, derniers déploiements et qui les a lancés. On y déploie (`d`), on revient en arrière (`r`), on arrête un projet (`x`), on lit les logs (`l`) ; `?` liste les touches. Il faut un terminal de 80 × 24 au moins.
+`tack` shows every project on the server: live version, commits to deploy, containers and their usage, latest deployments and who started them. From there you can deploy (`d`), roll back (`r`), stop a project (`x`) and read the logs (`l`); `?` lists the keys. It needs a terminal of at least 80 × 24.
 
-Déployer passe toujours par le plan, puis une confirmation. Le déploiement tourne à part : quitter l'interface ou perdre la connexion SSH ne l'arrête pas. `s` cherche les projets jamais déployés d'un dossier.
+Deploying always goes through the plan, then a confirmation. The deployment runs separately: quitting the interface or losing the SSH connection does not stop it. `s` looks for projects never deployed in a directory.
 
-L'adresse affichée est celle de la porte, ou les ports publiés par Docker (section `compose`). Sinon, tack ne connaît que l'adresse du dernier check, et l'affiche comme « testé sur ».
+The address shown is that of the door, or the ports published by Docker (`compose` section). Otherwise, tack only knows the address of the last check, and shows it as "tested on".
 
-### Arrêter un projet
+### Stopping a project
 
-`tack down` lance le bloc `down`. Sans ce bloc, la section `release` arrête ses deux emplacements avec `release.stop`, et la section `compose` arrête tous les services du fichier. Sans rien de tout cela, tack refuse et montre quoi écrire.
+`tack down` runs the `down` block. Without this block, the `release` section stops its two slots with `release.stop`, and the `compose` section stops every service in the file. Without any of these, tack refuses and shows what to write.
 
-- tack ne supprime ni image, ni conteneur, ni volume de lui-même ; un bloc `down` fait ce que vous y écrivez.
-- `tack deploy` ou `tack rollback` remettent le projet en ligne. Si ce déploiement échoue, tack ne relance pas la version arrêtée.
-- La porte reste ouverte et ferme les connexions reçues : c'est un service à part.
-- Avec `restart: always`, Docker relance un conteneur arrêté au redémarrage du serveur. Préférez `restart: unless-stopped`.
+- tack deletes no image, container or volume by itself; a `down` block does what you write in it.
+- `tack deploy` or `tack rollback` bring the project back. If that deployment fails, tack does not restart the stopped version.
+- The door stays open and closes the connections it receives: it is a separate service.
+- With `restart: always`, Docker restarts a stopped container when the server reboots. Prefer `restart: unless-stopped`.
 
-| Code | Sens |
+### Exit codes
+
+| Code | Meaning |
 |---|---|
 | 0 | `SUCCEEDED` |
-| 1 | `FAILED` : échec sans rollback, refus Git, aucune version précédente |
-| 2 | `ROLLED_BACK` : échec ou interruption, puis retour réussi |
-| 3 | `ROLLBACK_FAILED` : **intervention manuelle requise** |
-| 4 | configuration invalide, commande manquante ou inconnue, `tack door` en root |
-| 5 | verrou détenu par un autre déploiement (`--wait 5m` pour attendre) |
-| 6 | `ABORTED` : interrompu avant l'activation |
-| 10 | erreur interne, par exemple un historique impossible à écrire |
+| 1 | `FAILED`: failure without rollback, refused by Git, no previous version |
+| 2 | `ROLLED_BACK`: failure or interruption, then a successful rollback |
+| 3 | `ROLLBACK_FAILED`: **manual action required** |
+| 4 | invalid configuration, missing or unknown command, `tack door` as root |
+| 5 | lock held by another deployment (`--wait 5m` to wait) |
+| 6 | `ABORTED`: interrupted before the activation |
+| 10 | internal error, for example a history that cannot be written |
 
-## Déroulement d'un déploiement
+## How a deployment runs
 
-1. Validation de `tack.yml` (code 4 en cas d'erreur, sans enregistrement).
-2. Verrou du projet (code 5 s'il est déjà pris).
-3. Reprise après crash : un déploiement resté en cours, dont le processus a disparu (`kill -9`, redémarrage), passe à `ABORTED` avec `reason: process_lost`.
-4. Source Git. Un arbre modifié est refusé sans `--allow-dirty`. Avec `--pull`, tack fait `fetch` puis `merge --ff-only`, jamais de `reset`, et refuse un historique divergé sans rien modifier. Si le commit a changé, `tack.yml` est relu. Sans dépôt Git, la version porte la date du déploiement : tout marche, sauf `--pull`, la liste des commits à déployer et le refus d'un arbre modifié. Un dépôt présent mais illisible reste une erreur.
-5. Étapes. Chaque script tourne dans son propre groupe de processus.
+1. Validation of `tack.yml` (code 4 on error, without a record).
+2. Project lock (code 5 if it is already taken).
+3. Recovery after a crash: a deployment left in progress whose process is gone (`kill -9`, reboot) becomes `ABORTED` with `reason: process_lost`.
+4. Git source. A modified tree is refused without `--allow-dirty`. With `--pull`, tack runs `fetch` then `merge --ff-only`, never `reset`, and refuses a diverged history without changing anything. If the commit changed, `tack.yml` is read again. Without a Git repository, the version carries the deployment date: everything works, except `--pull`, the list of commits to deploy and the refusal of a modified tree. A repository that exists but cannot be read is still an error.
+5. Steps. Each script runs in its own process group.
 
-**Étape d'activation** : c'est une étape avec `on_fail: rollback`. Dès qu'elle démarre, la production a pu changer : un échec ou une interruption déclenche alors le rollback.
+**Activation step**: a step with `on_fail: rollback`. As soon as it starts, production may have changed: a failure or an interruption then triggers the rollback.
 
-**Cible du rollback** : la version réellement en production d'après l'historique, si elle diffère de celle qu'on déploie. À défaut, le dernier déploiement réussi d'un autre tag. S'il n'y en a aucun, le déploiement est `FAILED` avec « aucune version précédente ».
+**Rollback target**: the version that is really live according to the history, if it differs from the one being deployed. Failing that, the last successful deployment of another tag. If there is none, the deployment is `FAILED` with "no previous version".
 
 **Interruptions.**
-- Au premier `Ctrl-C` ou `SIGTERM`, ou au dépassement de `timeout`, l'étape en cours reçoit SIGTERM, puis SIGKILL 10 s plus tard. Ensuite, c'est un rollback si l'activation a commencé, `ABORTED` sinon.
-- Pendant un rollback, un premier signal ne fait qu'avertir ; un second l'arrête de force (`ROLLBACK_FAILED`).
-- `SIGHUP` est ignoré : une connexion SSH coupée ne laisse pas un déploiement à moitié fait.
+- On the first `Ctrl-C` or `SIGTERM`, or when `timeout` is exceeded, the current step receives SIGTERM, then SIGKILL 10 s later. What follows is a rollback if the activation had started, `ABORTED` otherwise.
+- During a rollback, a first signal only warns; a second one forces it to stop (`ROLLBACK_FAILED`).
+- `SIGHUP` is ignored: a dropped SSH connection does not leave a deployment half done.
 
-**Le rollback n'annule rien en base de données.** Une migration ne doit jamais casser la version précédente : ajoutez des colonnes avant de les utiliser, retirez-les un déploiement plus tard. Le rollback s'exécute aussi avec les fichiers du commit **actuel** (`compose.yml` compris).
+**The rollback undoes nothing in the database.** A migration must never break the previous version: add columns before using them, remove them one deployment later. The rollback also runs with the files of the **current** commit (`compose.yml` included).
 
-## Historique, logs et secrets
+## History, logs and secrets
 
 ```
-/var/lib/tack/<name>/           ($TACK_STATE_DIR pour changer la racine)
-  lock                          verrou (flock)
-  deployments/<id>.json         un enregistrement par déploiement, écrit de façon atomique
-  logs/<id>.log                 log horodaté : sortie des commandes, tentatives de check
+/var/lib/tack/<name>/           ($TACK_STATE_DIR to change the root)
+  lock                          lock (flock)
+  deployments/<id>.json         one record per deployment, written atomically
+  logs/<id>.log                 timestamped log: command output, check attempts
 ```
 
-`history.keep` fixe le nombre d'enregistrements gardés. La version en production et le dernier déploiement réussi ne sont jamais supprimés.
+`history.keep` sets how many records are kept. The live version and the last successful deployment are never deleted.
 
-Toute valeur de `env_file` d'au moins 6 caractères est remplacée par `***` dans la console, les logs, l'historique et les notifications. C'est une protection de dernier recours : un secret encodé (base64…) ou découpé passe au travers.
+Any value of `env_file` of at least 6 characters is replaced with `***` in the console, the logs, the history and the notifications. This is a last line of defence: an encoded (base64…) or split secret gets through.
 
-Par défaut, la sortie des commandes est repliée, et seules ses 20 dernières lignes s'affichent en cas d'échec. Avec `-v`, ou quand `$CI` est défini, elle s'affiche en entier.
+By default, command output is folded, and only its last 20 lines are shown on failure. With `-v`, or when `$CI` is set, it is shown in full.
 
 ## Notifications
 
 ```yaml
 notify:
-  on: [succeeded, failed, rolled_back, rollback_failed, aborted]   # filtre global ; started est désactivé par défaut
+  on: [succeeded, failed, rolled_back, rollback_failed, aborted]   # global filter; started is off by default
   channels:
     - type: discord
       url: ${DISCORD_WEBHOOK_URL}
@@ -379,22 +381,22 @@ notify:
       bot_token: ${TG_BOT_TOKEN}
       chat_id: ${TG_CHAT_ID}
     - type: ntfy
-      url: https://ntfy.sh          # défaut
+      url: https://ntfy.sh          # default
       topic: ${NTFY_TOPIC}
-      token: ${NTFY_TOKEN}          # optionnel
+      token: ${NTFY_TOKEN}          # optional
     - type: webhook
       url: ${WEBHOOK_URL}
-      secret: ${WEBHOOK_SECRET}     # optionnel : signature HMAC
-      on: [failed, rollback_failed] # remplace le filtre global pour ce canal
+      secret: ${WEBHOOK_SECRET}     # optional: HMAC signature
+      on: [failed, rollback_failed] # replaces the global filter for this channel
 ```
 
-Un échec d'envoi ne change ni l'état ni le code de sortie : il devient un avertissement. Chaque canal a droit à 3 tentatives de 5 s au plus, et les canaux sont notifiés en parallèle. Un canal injoignable ajoute au plus une vingtaine de secondes.
+A failed notification changes neither the status nor the exit code: it becomes a warning. Each channel gets 3 attempts of at most 5 s, and channels are notified in parallel. An unreachable channel adds about twenty seconds at most.
 
-Le webhook générique envoie un `POST` JSON avec les champs `event`, `project`, `deployment_id`, `kind`, `status`, `reason`, `host`, `sha`, `branch`, `triggered_by`, `origin` (`user` ou `ci`), `failed_step`, `error`, `warnings`, `rollback{target_id,target_tag}`, `started_at`, `finished_at` et `duration_ms`. Les en-têtes `X-Tack-Event` et `X-Tack-Signature: sha256=<HMAC-SHA256 hex du corps>` l'accompagnent. Le récepteur doit comparer la signature en temps constant ; voir [SECURITY.md](SECURITY.md).
+The generic webhook sends a JSON `POST` with the fields `event`, `project`, `deployment_id`, `kind`, `status`, `reason`, `host`, `sha`, `branch`, `triggered_by`, `origin` (`user` or `ci`), `failed_step`, `error`, `warnings`, `rollback{target_id,target_tag}`, `started_at`, `finished_at` and `duration_ms`. It comes with the headers `X-Tack-Event` and `X-Tack-Signature: sha256=<hex HMAC-SHA256 of the body>`. The receiver must compare the signature in constant time; see [SECURITY.md](SECURITY.md).
 
-## Intégration continue
+## Continuous integration
 
-La CI rejoint le serveur (ici par Tailscale) et lance `tack deploy` en SSH. Le code de sortie fait passer le job au vert ou au rouge. Si le job est annulé, SSH coupe la connexion, mais le déploiement va au bout.
+CI reaches the server (here through Tailscale) and runs `tack deploy` over SSH. The exit code turns the job green or red. If the job is cancelled, SSH drops the connection, but the deployment runs to the end.
 
 ```yaml
 name: deploy
@@ -409,7 +411,7 @@ jobs:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
-      - name: Clé SSH
+      - name: SSH key
         run: |
           install -m 700 -d ~/.ssh
           echo "${{ secrets.TACK_SSH_KEY }}" > ~/.ssh/id_ed25519
@@ -418,29 +420,29 @@ jobs:
       - run: ssh deployer@srv2 'cd /opt/kalendoo && tack deploy --pull --wait 5m'
 ```
 
-Vérifiez les versions des actions avant de copier cet exemple.
+Check the versions of the actions before copying this example.
 
 ## Blue-green
 
-La section `release` fait du blue-green avec la porte de tack ou avec votre propre proxy. Voir [docs/blue-green.md](docs/blue-green.md).
+The `release` section does blue-green with tack's door or with your own proxy. See [docs/blue-green.md](docs/blue-green.md).
 
-## Sécurité
+## Security
 
-À lire avant d'installer tack : [SECURITY.md](SECURITY.md). En bref :
-- `tack.yml` exécute des commandes : pousser sur la branche déployée revient à exécuter du code sur le serveur. Protégez cette branche.
-- Être membre du groupe `docker` équivaut à être root.
-- En root, tack prévient et attend 5 secondes avant de déployer ; `--allow-root` supprime cette attente.
+Read this before installing tack: [SECURITY.md](SECURITY.md). In short:
+- `tack.yml` runs commands: pushing to the deployed branch amounts to running code on the server. Protect that branch.
+- Being in the `docker` group is equivalent to being root.
+- As root, tack warns and waits 5 seconds before deploying; `--allow-root` skips the wait.
 
-## Développement
+## Development
 
 ```sh
-make build   # binaire statique ./tack
+make build   # static binary ./tack
 make test    # go test -race ./...
 make lint    # go vet + golangci-lint
 ```
 
-Go 1.26 ou plus. Les dépendances directes sont `go.yaml.in/yaml/v3`, `charm.land/bubbletea/v2` et `github.com/charmbracelet/x/ansi` (interface), et `golang.org/x/crypto` (signature des mises à jour). Les tests de bout en bout du moteur (`internal/engine`) exécutent de vrais scripts dans de vrais dépôts Git, avec un faux `docker` placé dans le `PATH`. Les décisions prises pendant l'implémentation sont dans [docs/decisions.md](docs/decisions.md).
+Go 1.26 or later. The direct dependencies are `go.yaml.in/yaml/v3`, `charm.land/bubbletea/v2` and `github.com/charmbracelet/x/ansi` (interface), and `golang.org/x/crypto` (update signatures). The end-to-end tests of the engine (`internal/engine`) run real scripts in real Git repositories, with a fake `docker` placed in the `PATH`. The decisions made during the implementation are in [docs/decisions.md](docs/decisions.md).
 
-## Licence
+## License
 
 [MIT](LICENSE)

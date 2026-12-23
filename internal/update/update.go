@@ -44,10 +44,10 @@ func GitHub() Source {
 
 func requireHTTPS(req *http.Request, via []*http.Request) error {
 	if req.URL.Scheme != "https" {
-		return fmt.Errorf("redirection vers %s refusée : https attendu", req.URL.Redacted())
+		return fmt.Errorf("redirect to %s refused: expected https", req.URL.Redacted())
 	}
 	if len(via) >= 10 {
-		return errors.New("trop de redirections")
+		return errors.New("too many redirects")
 	}
 	return nil
 }
@@ -86,13 +86,13 @@ func (s Source) Latest(ctx context.Context) (string, error) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("recherche de la dernière version : %w", err)
+		return "", fmt.Errorf("looking up the latest version: %w", err)
 	}
 	resp.Body.Close()
 	location := resp.Header.Get("Location")
 	version := strings.TrimPrefix(location[strings.LastIndex(location, "/")+1:], "v")
 	if !versionRe.MatchString(version) {
-		return "", fmt.Errorf("recherche de la dernière version : réponse inattendue de %s (statut %d)", s.url, resp.StatusCode)
+		return "", fmt.Errorf("looking up the latest version: unexpected response from %s (status %d)", s.url, resp.StatusCode)
 	}
 	return version, nil
 }
@@ -111,7 +111,7 @@ func (s Source) Install(ctx context.Context, version, arch, target string) error
 		return err
 	}
 	if err := verifySignature(s.publicKey, sums, signature); err != nil {
-		return fmt.Errorf("signature de SHA256SUMS : %w", err)
+		return fmt.Errorf("signature of SHA256SUMS: %w", err)
 	}
 	data, err := s.get(ctx, base+archive)
 	if err != nil {
@@ -122,7 +122,7 @@ func (s Source) Install(ctx context.Context, version, arch, target string) error
 	}
 	binary, err := extract(data)
 	if err != nil {
-		return fmt.Errorf("lecture de %s : %w", archive, err)
+		return fmt.Errorf("reading %s: %w", archive, err)
 	}
 	return replace(ctx, target, binary, version)
 }
@@ -134,11 +134,11 @@ func (s Source) get(ctx context.Context, url string) ([]byte, error) {
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("téléchargement : %w", err)
+		return nil, fmt.Errorf("download: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("téléchargement de %s : statut %d", url, resp.StatusCode)
+		return nil, fmt.Errorf("downloading %s: status %d", url, resp.StatusCode)
 	}
 	return readAll(resp.Body)
 }
@@ -149,7 +149,7 @@ func readAll(r io.Reader) ([]byte, error) {
 		return nil, err
 	}
 	if len(data) > maxDownload {
-		return nil, fmt.Errorf("fichier de plus de %d Mo", maxDownload>>20)
+		return nil, fmt.Errorf("file larger than %d MB", maxDownload>>20)
 	}
 	return data, nil
 }
@@ -159,12 +159,12 @@ func verifySum(sums []byte, name string, data []byte) error {
 	for _, line := range strings.Split(string(sums), "\n") {
 		if want, file, ok := strings.Cut(line, "  "); ok && file == name {
 			if want != hex.EncodeToString(sum[:]) {
-				return fmt.Errorf("somme SHA-256 de %s incorrecte", name)
+				return fmt.Errorf("wrong SHA-256 checksum for %s", name)
 			}
 			return nil
 		}
 	}
-	return fmt.Errorf("%s absent de SHA256SUMS", name)
+	return fmt.Errorf("%s is not in SHA256SUMS", name)
 }
 
 // extract renvoie le fichier tack de l'archive.
@@ -176,7 +176,7 @@ func extract(archive []byte) ([]byte, error) {
 	for r := tar.NewReader(gz); ; {
 		header, err := r.Next()
 		if errors.Is(err, io.EOF) {
-			return nil, errors.New("binaire tack absent")
+			return nil, errors.New("no tack binary")
 		}
 		if err != nil {
 			return nil, err
@@ -210,10 +210,10 @@ func replace(ctx context.Context, target string, binary []byte, version string) 
 	// signée pourrait être servie à la place de la nouvelle.
 	out, err := exec.CommandContext(ctx, f.Name(), "version").Output()
 	if err != nil {
-		return fmt.Errorf("le binaire téléchargé ne démarre pas : %w", err)
+		return fmt.Errorf("the downloaded binary does not start: %w", err)
 	}
 	if got := strings.TrimSpace(string(out)); got != "tack "+version {
-		return fmt.Errorf("le binaire téléchargé se dit « %s », et non « tack %s »", got, version)
+		return fmt.Errorf("the downloaded binary says it is \"%s\", not \"tack %s\"", got, version)
 	}
 	return os.Rename(f.Name(), target)
 }

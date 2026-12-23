@@ -1,51 +1,51 @@
-# Tester à côté, puis basculer
+# Test alongside, then switch
 
-Avec la section `release`, deux versions tournent côte à côte le temps du déploiement. Chacune a son **emplacement**, `a` ou `b`, et son port local. La production occupe l'un, l'essai se fait dans l'autre.
+With the `release` section, two versions run side by side during the deployment. Each has its **slot**, `a` or `b`, and its local port. Production uses one, the trial happens in the other.
 
-1. `trial` : tack nettoie l'emplacement libre, y démarre la nouvelle version et la teste. Aucun visiteur ne la voit. En cas d'échec, il la retire : la production n'a pas bougé.
-2. `switch` : les nouvelles connexions vont vers la nouvelle version. Rien n'est redémarré.
-3. `watch` : tack la surveille avec son check. Trois échecs de suite (`watch_failures`), et le trafic revient vers l'ancienne, qui tourne encore, à condition qu'elle réponde.
-4. `stop-old` : l'ancienne version est arrêtée.
+1. `trial`: tack cleans the free slot, starts the new version in it and tests it. No visitor sees it. If it fails, tack removes it: production has not moved.
+2. `switch`: new connections go to the new version. Nothing is restarted.
+3. `watch`: tack watches it with its check. After three failures in a row (`watch_failures`), traffic goes back to the old version, which is still running, provided it responds.
+4. `stop-old`: the old version is stopped.
 
-`tack plan` montre l'emplacement qui servira, et `tack status` celui qui est en production.
+`tack plan` shows the slot that will be used, and `tack status` the one that is live.
 
-## Avant de commencer
+## Before you start
 
-- **Votre application doit pouvoir tourner en double.** Ce n'est pas le cas avec une base SQLite, ou un serveur de jeu qui possède son monde : gardez alors des étapes classiques.
-- **Migrations compatibles avec les deux versions.** Elles partagent la même base. Ajoutez d'abord, retirez un déploiement plus tard.
-- **Jamais de workers ni de crons en double.** Faites-les tourner à part, en un seul exemplaire.
-- **Mémoire ×2** pendant le déploiement.
+- **Your application must be able to run twice.** This is not the case with an SQLite database, or a game server that owns its world: keep classic steps then.
+- **Migrations compatible with both versions.** They share the same database. Add first, remove one deployment later.
+- **Never run workers or crons twice.** Run them separately, as a single copy.
+- **Memory ×2** during the deployment.
 
-## Quand tack revient-il en arrière ?
+## When does tack go back?
 
-Seul le check de tack compte, pas les erreurs reçues par vos visiteurs.
+Only tack's check counts, not the errors your visitors receive.
 
-| Pendant la surveillance | tack |
+| During the watch | tack |
 |---|---|
-| un échec isolé | continue : une réussite remet le compteur à zéro |
-| `watch_failures` échecs de suite, l'ancienne version répond | revient (`ROLLED_BACK`, code 2) |
-| les deux versions échouent, puis la nouvelle se rétablit | continue |
-| les deux échouent encore à la fin de `watch` | laisse le trafic sur la nouvelle, garde l'ancienne en marche et vous prévient (`FAILED`, code 1) |
+| an isolated failure | goes on: a success resets the counter |
+| `watch_failures` failures in a row, the old version responds | goes back (`ROLLED_BACK`, code 2) |
+| both versions fail, then the new one recovers | goes on |
+| both are still failing at the end of `watch` | leaves traffic on the new one, keeps the old one running and warns you (`FAILED`, code 1) |
 
-Après `watch`, tack ne surveille plus : utilisez `tack rollback`.
+After `watch`, tack no longer watches: use `tack rollback`.
 
-Pour repérer une version qui répond mais se trompe souvent, donnez à `live_check` votre propre commande :
+To spot a version that responds but is often wrong, give `live_check` your own command:
 
 ```yaml
   watch: 2m
   live_check:
-    command: { run: ./deploy/error-rate.sh "$TACK_SLOT" }   # code 0 : tout va bien
+    command: { run: ./deploy/error-rate.sh "$TACK_SLOT" }   # code 0: all is well
     interval: 10s
 ```
 
-## La porte
+## The door
 
-La porte écoute l'adresse publique et relaie le trafic, TCP ou UDP, vers la version en production. C'est un processus permanent :
+The door listens on the public address and relays traffic, TCP or UDP, to the live version. It is a permanent process:
 
 ```ini
 # /etc/systemd/system/kalendoo-door.service
 [Unit]
-Description=Porte tack de kalendoo
+Description=tack door of kalendoo
 After=network.target
 
 [Service]
@@ -54,26 +54,26 @@ Group=tack
 ExecStart=/usr/local/bin/tack door -f /opt/kalendoo/tack.yml
 Restart=always
 LimitNOFILE=65536
-# Seulement pour un port inférieur à 1024 :
+# Only for a port below 1024:
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-À savoir :
+Good to know:
 
-- **L'application voit `127.0.0.1` comme adresse du client.** Si elle a besoin de la vraie, mettez votre proxy web devant et utilisez `switch` (plus bas).
-- **Une connexion TCP ouverte finit sur sa version**, jusqu'à `stop-old`. Pour laisser plus de temps aux longues connexions, augmentez `watch`.
-- **UDP** : un client en cours d'échange reste sur l'ancienne version jusqu'à son arrêt, puis passe à la nouvelle. Il n'atteint jamais un essai. Un paquet peut se perdre à ce moment.
-- **Redémarrer la porte coupe les connexions ouvertes.** Elle n'a pas à l'être pour déployer, seulement si `listen`, `protocols` ou `ports` changent, ou pour mettre tack à jour.
-- L'application doit écouter en IPv4 sur `127.0.0.1` ou `0.0.0.0`.
+- **The application sees `127.0.0.1` as the client address.** If it needs the real one, put your web proxy in front and use `switch` (below).
+- **An open TCP connection ends on its version**, until `stop-old`. To give long connections more time, increase `watch`.
+- **UDP**: a client in the middle of an exchange stays on the old version until it stops, then moves to the new one. It never reaches a trial. A packet can be lost at that moment.
+- **Restarting the door cuts open connections.** Deploying never requires it; only changing `listen`, `protocols` or `ports`, or updating tack, does.
+- The application must listen in IPv4 on `127.0.0.1` or `0.0.0.0`.
 
-**Première mise en place** : votre version actuelle occupe sans doute déjà le port public. Il faut l'arrêter avant d'ouvrir la porte, puis lancer `tack deploy` : c'est la seule coupure.
+**First setup**: your current version probably already uses the public port. You have to stop it before opening the door, then run `tack deploy`: this is the only downtime.
 
-## Sans Docker
+## Without Docker
 
-Avec un service systemd par emplacement (`kalendoo@a`, `kalendoo@b`) qui lit son port et son dossier dans un fichier :
+With one systemd service per slot (`kalendoo@a`, `kalendoo@b`) that reads its port and its directory from a file:
 
 ```yaml
 release:
@@ -91,14 +91,14 @@ release:
     http: { url: "http://127.0.0.1:${TACK_PORT}/health" }
 ```
 
-`tack rollback` relance `start` avec le `TACK_TAG` à restaurer. Pour qu'il fonctionne ici, gardez un dossier par version (`builds/$TACK_TAG`) et copiez celui-là.
+`tack rollback` runs `start` again with the `TACK_TAG` to restore. For it to work here, keep one directory per version (`builds/$TACK_TAG`) and copy that one.
 
-## Avec Docker Compose
+## With Docker Compose
 
-Chaque emplacement est un projet Compose distinct, donc un réseau virtuel distinct. La base vit dans un autre projet et partage un réseau externe (`docker network create kalendoo-data`).
+Each slot is a separate Compose project, so a separate virtual network. The database lives in another project and shares an external network (`docker network create kalendoo-data`).
 
 ```yaml
-# compose.yml : l'application seule
+# compose.yml: the application only
 services:
   api:
     build: .
@@ -129,11 +129,11 @@ release:
     http: { url: "http://127.0.0.1:${TACK_PORT}/health" }
 ```
 
-Pour un service UDP, ajoutez `/udp` au port publié.
+For a UDP service, add `/udp` to the published port.
 
-## Avec votre propre proxy
+## With your own proxy
 
-`switch` remplace `door`. Le script reçoit l'emplacement qui doit recevoir le trafic. tack le relance avec l'ancien emplacement pour revenir en arrière : il doit donc pouvoir être rejoué sans risque. Exemple avec nginx :
+`switch` replaces `door`. The script receives the slot that must get the traffic. tack runs it again with the old slot to go back: it must therefore be safe to replay. Example with nginx:
 
 ```yaml
 release:
@@ -142,8 +142,8 @@ release:
     echo "server 127.0.0.1:$TACK_PORT;" > /etc/nginx/kalendoo-upstream.conf
     sudo nginx -t
     sudo nginx -s reload
-  # start, stop, check : comme plus haut
-  live_check:                     # surveille à travers nginx
+  # start, stop, check: as above
+  live_check:                     # watches through nginx
     http: { url: "http://127.0.0.1/health" }
 ```
 
@@ -155,4 +155,4 @@ server {
 }
 ```
 
-Essayez toujours votre configuration avec `tack plan`, puis sur un serveur de test, avant la production.
+Always try your configuration with `tack plan`, then on a test server, before production.

@@ -25,7 +25,7 @@ func TestInspectTellsNoRepositoryFromUnreadable(t *testing.T) {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	_, err := gitx.Inspect(context.Background(), dir)
-	if err == nil || !strings.Contains(err.Error(), "appartient à un autre compte") || !strings.Contains(err.Error(), "safe.directory "+dir) {
+	if err == nil || !strings.Contains(err.Error(), "belongs to another account") || !strings.Contains(err.Error(), "safe.directory "+dir) {
 		t.Errorf("dépôt d'un autre compte : %v", err)
 	}
 }

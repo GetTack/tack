@@ -57,12 +57,12 @@ func (m *model) drawVersion(c *canvas) {
 	x = c.put(x, c.h-1, "v"+m.latest+" ", good)
 	if m.screen == screenHome {
 		x = c.put(x, c.h-1, " u ", key)
-		c.put(x, c.h-1, " mettre à jour ", plain)
+		c.put(x, c.h-1, " update ", plain)
 	}
 }
 
 var screenTitles = map[screen]string{
-	screenPlan: "déployer", screenDeploy: "déroulement", screenRollback: "revenir en arrière", screenDown: "arrêter",
+	screenPlan: "deploy", screenDeploy: "progress", screenRollback: "roll back", screenDown: "stop",
 	screenLogs: "logs", screenStats: "stats",
 }
 
@@ -97,9 +97,9 @@ func (m *model) drawInput(c *canvas) {
 
 func drawHelp(c *canvas) {
 	lines := []hint{
-		{"↑ ↓  ou  j k", "se déplacer"}, {"← →", "changer la vue du bas"}, {"↵", "ouvrir, confirmer"}, {"Échap", "revenir"},
-		{"d", "déployer (plan, puis confirmation)"}, {"r", "revenir en arrière"}, {"x", "arrêter le projet"}, {"l", "logs"},
-		{"s", "chercher un projet, ou ses stats"}, {"/", "filtrer les logs"}, {"u", "mettre tack à jour, s'il y a une nouvelle version"}, {"q", "quitter"},
+		{"↑ ↓  or  j k", "move"}, {"← →", "change the bottom view"}, {"↵", "open, confirm"}, {"Esc", "go back"},
+		{"d", "deploy (plan, then confirm)"}, {"r", "roll back"}, {"x", "stop the project"}, {"l", "logs"},
+		{"s", "find a project, or its stats"}, {"/", "filter the logs"}, {"u", "update tack, when there is a new version"}, {"q", "quit"},
 	}
 	const w = 72
 	x, y := (c.w-w)/2, (c.h-len(lines)-4)/2
@@ -109,7 +109,7 @@ func drawHelp(c *canvas) {
 			c.cells[y+j][i].selected = true
 		}
 	}
-	c.put(x+3, y+1, "Touches", bold)
+	c.put(x+3, y+1, "Keys", bold)
 	for i, l := range lines {
 		c.put(x+3, y+3+i, l.key, blue)
 		c.put(x+20, y+3+i, l.label, plain)

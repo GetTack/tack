@@ -28,12 +28,12 @@ func (f *flags) acceptRoot(stdout io.Writer) bool {
 }
 
 func countdownAsRoot(ctx context.Context, stdout io.Writer, tick time.Duration) bool {
-	fmt.Fprintf(stdout, "⚠ exécution en root : une étape mal écrite aurait tous les droits sur ce serveur\n  Ctrl+C pour annuler, départ dans")
+	fmt.Fprintf(stdout, "⚠ running as root: a badly written step would have full rights on this server\n  Ctrl+C to cancel, starting in")
 	for left := rootDelay; left > 0; left-- {
 		fmt.Fprintf(stdout, " %d", left)
 		select {
 		case <-ctx.Done():
-			fmt.Fprintln(stdout, "\n✗ annulé, rien n'a été exécuté")
+			fmt.Fprintln(stdout, "\n✗ cancelled, nothing was run")
 			return false
 		case <-time.After(tick):
 		}
@@ -48,6 +48,6 @@ func (f *flags) refuseRoot(stdout io.Writer) (code int, refused bool) {
 	if os.Geteuid() != 0 || f.allowRoot {
 		return 0, false
 	}
-	fmt.Fprintln(stdout, "✗ exécution en root refusée : utilisez un compte membre du groupe tack, ou --allow-root")
+	fmt.Fprintln(stdout, "✗ refusing to run as root: use an account in the tack group, or --allow-root")
 	return engine.ExitConfig, true
 }

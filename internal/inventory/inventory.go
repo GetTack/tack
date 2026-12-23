@@ -132,7 +132,7 @@ func fromHistory(root, name string) *Project {
 	p := &Project{Name: name}
 	records, err := state.New(root, name).List()
 	if err != nil {
-		p.problemf("historique illisible : %v", err)
+		p.problemf("cannot read the history: %v", err)
 		return p
 	}
 	p.SetRecords(records)
@@ -166,7 +166,7 @@ func merge(known, found []*Project) []*Project {
 		case known[i].ConfigPath == "":
 			known[i].ConfigPath = f.ConfigPath
 		case known[i].ConfigPath != f.ConfigPath:
-			known[i].problemf("%s porte le même nom : les deux partageraient le même historique", f.ConfigPath)
+			known[i].problemf("%s has the same name: both would share the same history", f.ConfigPath)
 		}
 	}
 	return known
@@ -198,7 +198,7 @@ func (p *Project) inspect(ctx context.Context, root string) {
 		return
 	}
 	if cfg.Name != p.Name {
-		p.problemf("%s décrit maintenant le projet %s", p.ConfigPath, cfg.Name)
+		p.problemf("%s now describes the project %s", p.ConfigPath, cfg.Name)
 		return
 	}
 	p.Config = cfg
@@ -213,7 +213,7 @@ func (p *Project) inspect(ctx context.Context, root string) {
 	}
 	list, err := docker.ComposePS(ctx, cfg.Dir, cfg.Compose.File, cfg.ComposeEnv(p.LiveTag), cfg.Compose.Services)
 	if err != nil {
-		p.problemf("conteneurs : %v", err)
+		p.problemf("containers: %v", err)
 		return
 	}
 	p.Containers = &Containers{Total: len(list), List: list}

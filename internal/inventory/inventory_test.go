@@ -118,7 +118,7 @@ func TestScanFindsProjectsNeverDeployed(t *testing.T) {
 	if got["old"].Dir() != filepath.Join(dir, "old") {
 		t.Errorf("dossier non complété : %q", got["old"].Dir())
 	}
-	if p := got["known"]; p.ConfigPath != known || len(p.Problems) != 1 || !strings.Contains(p.Problems[0], "même nom") {
+	if p := got["known"]; p.ConfigPath != known || len(p.Problems) != 1 || !strings.Contains(p.Problems[0], "the same name") {
 		t.Errorf("homonyme non signalé : %+v", p)
 	}
 	if _, err := Collect(context.Background(), Sources{Root: root, ScanDir: filepath.Join(dir, "absent")}); err == nil {

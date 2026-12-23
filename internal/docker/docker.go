@@ -26,9 +26,9 @@ func run(ctx context.Context, dir string, env []string, args ...string) ([]byte,
 	if err != nil {
 		name := "docker " + strings.Join(args[:min(2, len(args))], " ")
 		if msg := lastLine(stderr.String()); msg != "" {
-			return nil, fmt.Errorf("%s : %s", name, msg)
+			return nil, fmt.Errorf("%s: %s", name, msg)
 		}
-		return nil, fmt.Errorf("%s : %w", name, err)
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return out, nil
 }
@@ -46,12 +46,12 @@ func lastLine(s string) string {
 func CheckCompose(ctx context.Context) error {
 	out, err := run(ctx, "", nil, "compose", "version", "--short")
 	if err != nil {
-		return fmt.Errorf("docker compose v2 introuvable (%v) : installez le plugin Docker Compose", err)
+		return fmt.Errorf("docker compose v2 not found (%v): install the Docker Compose plugin", err)
 	}
 	version := strings.TrimPrefix(strings.TrimSpace(string(out)), "v")
 	major, _, _ := strings.Cut(version, ".")
 	if n, err := strconv.Atoi(major); err != nil || n < 2 {
-		return fmt.Errorf("version %s de docker compose détectée : la version 2 ou plus est requise", version)
+		return fmt.Errorf("found docker compose version %s: version 2 or later is required", version)
 	}
 	return nil
 }
@@ -88,7 +88,7 @@ func ComposeConfig(ctx context.Context, dir, file string, env []string) (*Compos
 	}
 	var p ComposeProject
 	if err := json.Unmarshal(out, &p); err != nil {
-		return nil, fmt.Errorf("sortie de docker compose config illisible : %w", err)
+		return nil, fmt.Errorf("cannot read the output of docker compose config: %w", err)
 	}
 	return &p, nil
 }
@@ -141,7 +141,7 @@ func ParseComposePS(out []byte) ([]Container, error) {
 	var containers []Container
 	if out[0] == '[' {
 		if err := json.Unmarshal(out, &containers); err != nil {
-			return nil, fmt.Errorf("sortie de docker compose ps illisible : %w", err)
+			return nil, fmt.Errorf("cannot read the output of docker compose ps: %w", err)
 		}
 		return containers, nil
 	}
@@ -153,7 +153,7 @@ func ParseComposePS(out []byte) ([]Container, error) {
 			return containers, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("sortie de docker compose ps illisible : %w", err)
+			return nil, fmt.Errorf("cannot read the output of docker compose ps: %w", err)
 		}
 		containers = append(containers, c)
 	}
@@ -188,7 +188,7 @@ func ParseStats(out []byte) ([]Usage, error) {
 			return usages, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("sortie de docker stats illisible : %w", err)
+			return nil, fmt.Errorf("cannot read the output of docker stats: %w", err)
 		}
 		// « -- » : le conteneur vient de s'arrêter.
 		cpu, cpuErr := strconv.ParseFloat(strings.TrimSuffix(raw.CPUPerc, "%"), 64)
@@ -214,7 +214,7 @@ func parseSize(s string) (int64, error) {
 			return int64(n * u.bytes), err
 		}
 	}
-	return 0, fmt.Errorf("taille illisible « %s »", s)
+	return 0, fmt.Errorf("cannot read the size \"%s\"", s)
 }
 
 // ContainerState est l'état d'un conteneur selon docker inspect.
@@ -241,7 +241,7 @@ func InspectContainer(ctx context.Context, env []string, name string) (Container
 		return st, err
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(out), &st); err != nil {
-		return st, fmt.Errorf("sortie de docker inspect illisible : %w", err)
+		return st, fmt.Errorf("cannot read the output of docker inspect: %w", err)
 	}
 	return st, nil
 }

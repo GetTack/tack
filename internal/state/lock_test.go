@@ -97,7 +97,7 @@ func TestLockReturnsErrLockedAfterWait(t *testing.T) {
 func TestLockReturnsContextCauseWhenCanceled(t *testing.T) {
 	s := newStore(t)
 	defer release(t, tryLock(t, s))
-	cause := errors.New("interruption demandée")
+	cause := errors.New("interruption requested")
 	ctx, cancel := context.WithCancelCause(t.Context())
 	time.AfterFunc(100*time.Millisecond, func() { cancel(cause) })
 

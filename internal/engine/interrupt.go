@@ -10,8 +10,8 @@ import (
 
 // Causes d'arrêt des contextes, lues avec context.Cause.
 var (
-	errInterrupted = errors.New("interrompu par un signal")
-	errForced      = errors.New("rollback arrêté de force par un second signal")
+	errInterrupted = errors.New("interrupted by a signal")
+	errForced      = errors.New("rollback forced to stop by a second signal")
 )
 
 // interrupter traduit les signaux (SIGINT, SIGTERM) en annulations.

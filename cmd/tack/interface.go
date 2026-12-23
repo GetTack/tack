@@ -17,11 +17,11 @@ import (
 func openInterface(allowRoot bool, stdout, stderr io.Writer) error {
 	exe, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("chemin de tack introuvable : %w", err)
+		return fmt.Errorf("cannot find the path of tack: %w", err)
 	}
 	host, err := os.Hostname()
 	if err != nil {
-		return fmt.Errorf("nom de la machine introuvable : %w", err)
+		return fmt.Errorf("cannot find the host name: %w", err)
 	}
 	configPath, err := filepath.Abs(config.DefaultFile)
 	if err != nil {

@@ -141,12 +141,12 @@ func TestEventForMapsFinalStatus(t *testing.T) {
 
 func TestHumanTextStartsWithEventPrefix(t *testing.T) {
 	cases := []struct{ event, prefix string }{
-		{config.EventStarted, "[DÉMARRAGE]"},
+		{config.EventStarted, "[STARTED]"},
 		{config.EventSucceeded, "[OK]"},
-		{config.EventFailed, "[ÉCHEC]"},
+		{config.EventFailed, "[FAILED]"},
 		{config.EventRolledBack, "[ROLLBACK]"},
-		{config.EventRollbackFailed, "[CRITIQUE]"},
-		{config.EventAborted, "[INTERROMPU]"},
+		{config.EventRollbackFailed, "[CRITICAL]"},
+		{config.EventAborted, "[ABORTED]"},
 	}
 	for _, c := range cases {
 		t.Run(c.event, func(t *testing.T) {

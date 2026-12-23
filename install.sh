@@ -1,26 +1,26 @@
 #!/bin/sh
-# Installe ou met à jour tack : https://github.com/gettack/tack
+# Installs or updates tack: https://github.com/gettack/tack
 #
 #   curl -fsSL https://tack.naosis.me/install.sh | sh
 #   curl -fsSL https://tack.naosis.me/install.sh | sh -s -- --version 0.1.0
 #
-# Ce script :
-#   - télécharge l'archive de la version depuis GitHub Releases, avec
-#     SHA256SUMS et sa signature minisign, dans un dossier temporaire ;
-#   - vérifie la somme SHA-256, et la signature si minisign est installé ;
-#   - installe /usr/local/bin/tack (root:root 0755) ;
-#   - crée le groupe système tack, /etc/tack (root:tack 0750) et
-#     /var/lib/tack (root:tack 2770) ;
-#   - propose d'ajouter votre compte au groupe tack.
-# Il n'installe jamais Docker, ne touche ni au groupe docker, ni à SSH, ni au
-# pare-feu, ni aux services, et n'écrit nulle part ailleurs.
+# This script:
+#   - downloads the release archive from GitHub Releases, with SHA256SUMS and
+#     its minisign signature, into a temporary directory;
+#   - checks the SHA-256 sum, and the signature if minisign is installed;
+#   - installs /usr/local/bin/tack (root:root 0755);
+#   - creates the tack system group, /etc/tack (root:tack 0750) and
+#     /var/lib/tack (root:tack 2770);
+#   - offers to add your account to the tack group.
+# It never installs Docker, never touches the docker group, SSH, the firewall
+# or services, and writes nowhere else.
 #
-# Relancer le script met tack à jour.
+# Run the script again to update tack.
 set -eu
 
 REPO="gettack/tack"
 BIN="/usr/local/bin/tack"
-# Clé publique minisign des versions publiées (voir RELEASING.md).
+# minisign public key of the releases (see RELEASING.md).
 MINISIGN_PUBKEY="RWQ2x6DLm0vW6V/SOdFXOrSk+cgV5ZWn29xQtwWEjRyLfxybgveMHU1U"
 
 say() { printf '%s\n' "$*"; }
@@ -35,25 +35,25 @@ parse_args() {
 	while [ $# -gt 0 ]; do
 		case "$1" in
 		--version)
-			[ $# -ge 2 ] || die "--version attend un numéro, par exemple --version 0.1.0"
+			[ $# -ge 2 ] || die "--version needs a number, for example --version 0.1.0"
 			VERSION="${2#v}"
 			shift 2
 			;;
 		-h | --help)
-			say "Utilisation : install.sh [--version X.Y.Z]"
+			say "Usage: install.sh [--version X.Y.Z]"
 			exit 0
 			;;
-		*) die "option inconnue : $1 (seule --version est acceptée)" ;;
+		*) die "unknown option: $1 (only --version is accepted)" ;;
 		esac
 	done
 }
 
 detect_platform() {
-	[ "$(uname -s)" = "Linux" ] || die "tack fonctionne uniquement sous Linux (système détecté : $(uname -s))"
+	[ "$(uname -s)" = "Linux" ] || die "tack only runs on Linux (this system: $(uname -s))"
 	case "$(uname -m)" in
 	x86_64 | amd64) ARCH="amd64" ;;
 	aarch64 | arm64) ARCH="arm64" ;;
-	*) die "architecture $(uname -m) non prise en charge (amd64 ou arm64)" ;;
+	*) die "unsupported architecture $(uname -m) (amd64 or arm64 required)" ;;
 	esac
 }
 
@@ -63,17 +63,20 @@ detect_privileges() {
 	elif command -v sudo >/dev/null 2>&1; then
 		SUDO="sudo"
 	else
-		die "il faut être root ou disposer de sudo. Installation manuelle : voir https://github.com/$REPO#installation-manuelle"
+		die "you must be root or have sudo. Manual installation: see https://github.com/$REPO#manual-installation"
 	fi
 }
 
 check_dependencies() {
+	# After "su root" on Debian, PATH stays the one of the user, without the
+	# directory of groupadd and usermod.
+	PATH="$PATH:/usr/sbin:/sbin"
 	for cmd in curl tar sha256sum git install; do
-		command -v "$cmd" >/dev/null 2>&1 || die "commande requise introuvable : $cmd"
+		command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 	done
-	command -v groupadd >/dev/null 2>&1 || die "groupadd introuvable : créez le groupe système tack à la main"
+	command -v groupadd >/dev/null 2>&1 || die "groupadd not found: create the tack system group by hand"
 	if ! command -v docker >/dev/null 2>&1; then
-		warn "docker est absent : les raccourcis compose/* ne fonctionneront pas. tack ne l'installe pas."
+		warn "docker is missing: the compose/* shortcuts will not work. tack does not install it."
 	fi
 }
 
@@ -84,24 +87,24 @@ download() {
 	else
 		base="https://github.com/$REPO/releases/latest/download"
 	fi
-	say "Téléchargement de $archive (${VERSION:-dernière version})"
+	say "Downloading $archive (${VERSION:-latest version})"
 	for file in "$archive" SHA256SUMS SHA256SUMS.minisig; do
 		curl -fsSL --proto '=https' --tlsv1.2 -o "$TMP/$file" "$base/$file" ||
-			die "téléchargement de $base/$file impossible"
+			die "cannot download $base/$file"
 	done
 }
 
 verify() {
-	line=$(grep "  $archive\$" "$TMP/SHA256SUMS") || die "$archive absent de SHA256SUMS"
+	line=$(grep "  $archive\$" "$TMP/SHA256SUMS") || die "$archive is not in SHA256SUMS"
 	(cd "$TMP" && printf '%s\n' "$line" | sha256sum -c - >/dev/null) ||
-		die "somme SHA-256 de $archive incorrecte : installation annulée"
-	say "✓ somme SHA-256 vérifiée"
+		die "wrong SHA-256 checksum for $archive: installation cancelled"
+	say "✓ SHA-256 checksum verified"
 	if command -v minisign >/dev/null 2>&1; then
 		minisign -Vq -P "$MINISIGN_PUBKEY" -m "$TMP/SHA256SUMS" -x "$TMP/SHA256SUMS.minisig" ||
-			die "signature de SHA256SUMS invalide : installation annulée"
-		say "✓ signature minisign vérifiée"
+			die "invalid signature for SHA256SUMS: installation cancelled"
+		say "✓ minisign signature verified"
 	else
-		warn "minisign absent : la signature de SHA256SUMS n'est pas vérifiée (apt install minisign)"
+		warn "minisign is missing: the signature of SHA256SUMS is not checked (apt install minisign)"
 	fi
 }
 
@@ -110,11 +113,11 @@ install_files() {
 	$SUDO install -m 0755 -o root -g root "$TMP/tack" "$BIN"
 	if ! getent group tack >/dev/null 2>&1; then
 		$SUDO groupadd --system tack
-		say "✓ groupe système tack créé"
+		say "✓ tack system group created"
 	fi
 	$SUDO install -d -m 0750 -o root -g tack /etc/tack
 	$SUDO install -d -m 2770 -o root -g tack /var/lib/tack
-	say "✓ $($BIN version) installé dans $BIN"
+	say "✓ $($BIN version) installed in $BIN"
 }
 
 offer_group() {
@@ -124,34 +127,34 @@ offer_group() {
 		return 0
 	fi
 	command="sudo usermod -aG tack $user"
-	# /dev/tty existe même sans terminal (CI, SSH) : seule son ouverture le dit.
+	# /dev/tty exists even without a terminal (CI, SSH): only opening it tells.
 	if (: </dev/tty >/dev/tty) 2>/dev/null; then
-		printf 'Ajouter %s au groupe tack (nécessaire pour déployer sans root) ? [o/N] ' "$user" >/dev/tty
+		printf 'Add %s to the tack group (needed to deploy without root)? [y/N] ' "$user" >/dev/tty
 		read -r answer </dev/tty || answer=""
 		case "$answer" in
-		o | O | oui | y | yes)
+		y | Y | yes)
 			$SUDO usermod -aG tack "$user"
-			say "✓ $user ajouté au groupe tack : reconnectez-vous pour que cela prenne effet"
+			say "✓ $user added to the tack group: log in again for it to take effect"
 			return 0
 			;;
 		esac
 	fi
-	say "Pour déployer avec le compte $user : $command (puis reconnectez-vous)"
+	say "To deploy with the $user account: $command (then log in again)"
 }
 
 summary() {
 	say ""
-	say "Prochaines étapes :"
-	say "  1. secrets du projet : sudo install -m 0640 -o root -g tack /dev/null /etc/tack/<projet>.env"
-	say "  2. dans le dépôt du projet : tack init, puis tack validate et tack plan"
-	say "  3. déployer : tack deploy"
-	say "Désinstaller : sudo tack uninstall (--purge supprime aussi /etc/tack et /var/lib/tack)"
+	say "Next steps:"
+	say "  1. project secrets: sudo install -m 0640 -o root -g tack /dev/null /etc/tack/<project>.env"
+	say "  2. in the project repository: tack init, then tack validate and tack plan"
+	say "  3. deploy: tack deploy"
+	say "Uninstall: sudo tack uninstall (--purge also deletes /etc/tack and /var/lib/tack)"
 }
 
 main() {
 	parse_args "$@"
 	[ -n "$MINISIGN_PUBKEY" ] ||
-		die "ce script n'embarque pas de clé publique : utilisez celui publié sur https://tack.naosis.me/install.sh"
+		die "this script has no public key: use the one published at https://tack.naosis.me/install.sh"
 	detect_platform
 	detect_privileges
 	check_dependencies
@@ -165,6 +168,6 @@ main() {
 	summary
 }
 
-# Tout est dans main, appelée en dernière ligne : un téléchargement tronqué
-# n'exécute rien.
+# Everything is in main, called on the last line: a truncated download runs
+# nothing.
 main "$@"

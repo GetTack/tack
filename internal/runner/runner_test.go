@@ -39,7 +39,7 @@ func TestRunSucceedsAndPassesEnvAndDir(t *testing.T) {
 func TestRunReportsExitCode(t *testing.T) {
 	_, err := run(t, context.Background(), runner.Command{Script: "exit 3"})
 	var exitErr *runner.ExitError
-	if !errors.As(err, &exitErr) || exitErr.Code != 3 || err.Error() != "code de sortie 3" {
+	if !errors.As(err, &exitErr) || exitErr.Code != 3 || err.Error() != "exit code 3" {
 		t.Errorf("obtenu %v", err)
 	}
 }
@@ -106,7 +106,7 @@ func TestRunSendsSIGKILLAfterGrace(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	go func() {
 		time.Sleep(300 * time.Millisecond)
-		cancel(errors.New("interrompu"))
+		cancel(errors.New("interrupted"))
 	}()
 	start := time.Now()
 	_, err := run(t, ctx, runner.Command{
@@ -114,7 +114,7 @@ func TestRunSendsSIGKILLAfterGrace(t *testing.T) {
 		Grace:  300 * time.Millisecond,
 	})
 	elapsed := time.Since(start)
-	if err == nil || err.Error() != "interrompu" {
+	if err == nil || err.Error() != "interrupted" {
 		t.Errorf("obtenu %v", err)
 	}
 	if elapsed < 500*time.Millisecond || elapsed > 5*time.Second {

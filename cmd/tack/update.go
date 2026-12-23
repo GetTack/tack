@@ -41,30 +41,30 @@ func cmdUpdate(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case !update.Comparable(version):
-		fmt.Fprintf(stdout, "tack %s n'est pas une version publiée : mettez-la à jour depuis ses sources (dernière version : %s)\n", version, latest)
+		fmt.Fprintf(stdout, "tack %s is not a published version: update it from its sources (latest version: %s)\n", version, latest)
 		return 0
 	case !update.Newer(version, latest):
-		fmt.Fprintf(stdout, "✓ tack %s est à jour\n", version)
+		fmt.Fprintf(stdout, "✓ tack %s is up to date\n", version)
 		return 0
 	case *checkOnly:
-		fmt.Fprintf(stdout, "tack %s → %s disponible : sudo tack update\n", version, latest)
+		fmt.Fprintf(stdout, "tack %s → %s available: sudo tack update\n", version, latest)
 		return 0
 	}
 	if err := installUpdate(ctx, src, latest); err != nil {
 		if errors.Is(err, fs.ErrPermission) {
-			err = errors.New("droits insuffisants pour remplacer tack : sudo tack update")
+			err = errors.New("not allowed to replace tack: sudo tack update")
 		}
-		fmt.Fprintf(stdout, "✗ %v\n  tack %s reste en place.\n", err, version)
+		fmt.Fprintf(stdout, "✗ %v\n  tack %s stays in place.\n", err, version)
 		return engine.ExitFailed
 	}
-	fmt.Fprintf(stdout, "✓ signature vérifiée\n✓ tack %s → %s\n", version, latest)
-	fmt.Fprintln(stdout, "  Un tack door déjà lancé garde l'ancienne version jusqu'à son redémarrage.")
+	fmt.Fprintf(stdout, "✓ signature verified\n✓ tack %s → %s\n", version, latest)
+	fmt.Fprintln(stdout, "  A tack door that is already running keeps the old version until it restarts.")
 	return 0
 }
 
 func installUpdate(ctx context.Context, src update.Source, latest string) error {
 	if runtime.GOOS != "linux" {
-		return fmt.Errorf("tack n'est publié que pour Linux (système : %s)", runtime.GOOS)
+		return fmt.Errorf("tack is only published for Linux (this system: %s)", runtime.GOOS)
 	}
 	exe, err := os.Executable()
 	if err != nil {

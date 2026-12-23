@@ -74,7 +74,7 @@ func TestHTTPCheckReportsLastFailure(t *testing.T) {
 	defer srv.Close()
 	attempts, err := runCheck(config.Check{HTTP: &config.HTTPCheck{URL: srv.URL, Method: "GET", Status: []int{200, 204}}}, env(nil))
 	var failed *check.FailedError
-	if !errors.As(err, &failed) || attempts != 3 || err.Error() != "check http : statut 502 (attendu : 200, 204) après 3 tentatives" {
+	if !errors.As(err, &failed) || attempts != 3 || err.Error() != "check http: status 502 (expected: 200, 204) after 3 attempts" {
 		t.Errorf("obtenu %v après %d tentatives", err, attempts)
 	}
 }
@@ -85,7 +85,7 @@ func TestHTTPCheckRequiresBodyContent(t *testing.T) {
 	}))
 	defer srv.Close()
 	_, err := runCheck(config.Check{HTTP: &config.HTTPCheck{URL: srv.URL, Method: "GET", Status: []int{200}, Contains: "ok"}}, env(nil))
-	if err == nil || !strings.Contains(err.Error(), "le corps ne contient pas « ok »") {
+	if err == nil || !strings.Contains(err.Error(), `the body does not contain "ok"`) {
 		t.Errorf("obtenu %v", err)
 	}
 }
@@ -99,7 +99,7 @@ func TestHTTPCheckDoesNotFollowRedirects(t *testing.T) {
 	}))
 	defer srv.Close()
 	_, err := runCheck(config.Check{HTTP: &config.HTTPCheck{URL: srv.URL + "/health", Method: "GET", Status: []int{200}}}, env(nil))
-	if err == nil || !strings.Contains(err.Error(), "statut 302") {
+	if err == nil || !strings.Contains(err.Error(), "status 302") {
 		t.Errorf("la redirection ne doit pas être suivie : %v", err)
 	}
 }
@@ -134,7 +134,7 @@ func TestHTTPCheckIgnoresProxyEnvironment(t *testing.T) {
 
 func TestHTTPCheckRejectsUnknownVariable(t *testing.T) {
 	attempts, err := runCheck(config.Check{HTTP: &config.HTTPCheck{URL: "http://x/${NOPE}", Method: "GET", Status: []int{200}}}, env(nil))
-	if err == nil || attempts != 0 || !strings.Contains(err.Error(), "variable inconnue ${NOPE}") {
+	if err == nil || attempts != 0 || !strings.Contains(err.Error(), "unknown variable ${NOPE}") {
 		t.Errorf("obtenu %v après %d tentatives", err, attempts)
 	}
 }
@@ -150,7 +150,7 @@ func TestHTTPCheckAttemptTimeout(t *testing.T) {
 	c := fast(config.Check{Retries: 1, HTTP: &config.HTTPCheck{URL: srv.URL, Method: "GET", Status: []int{200}}})
 	c.AttemptTimeout = 100 * time.Millisecond
 	err := check.Run(context.Background(), c, env(nil), func(int, error) {})
-	if err == nil || err.Error() != "check http : pas de réponse en 100ms (attempt_timeout) après 1 tentative" {
+	if err == nil || err.Error() != "check http: no response within 100ms (attempt_timeout) after 1 attempt" {
 		t.Errorf("obtenu %v", err)
 	}
 }
@@ -165,7 +165,7 @@ func TestTCPCheck(t *testing.T) {
 		t.Errorf("port ouvert : %v", err)
 	}
 	ln.Close()
-	if _, err := runCheck(config.Check{TCP: &config.TCPCheck{Host: "127.0.0.1", Port: port}}, env(nil)); err == nil || !strings.Contains(err.Error(), "connexion à 127.0.0.1:"+strconv.Itoa(port)+" impossible") {
+	if _, err := runCheck(config.Check{TCP: &config.TCPCheck{Host: "127.0.0.1", Port: port}}, env(nil)); err == nil || !strings.Contains(err.Error(), "cannot connect to 127.0.0.1:"+strconv.Itoa(port)) {
 		t.Errorf("port fermé : %v", err)
 	}
 }
@@ -177,7 +177,7 @@ func TestCommandCheck(t *testing.T) {
 		t.Errorf("commande en succès : %v", err)
 	}
 	attempts, err := runCheck(config.Check{Command: &config.CommandCheck{Run: "echo essai; exit 4"}}, e)
-	if err == nil || attempts != 3 || !strings.Contains(err.Error(), "check command : code de sortie 4 après 3 tentatives") {
+	if err == nil || attempts != 3 || !strings.Contains(err.Error(), "check command: exit code 4 after 3 attempts") {
 		t.Errorf("obtenu %v après %d tentatives", err, attempts)
 	}
 	if out := e.Output.(*bytes.Buffer).String(); strings.Count(out, "essai") != 3 {
@@ -229,10 +229,10 @@ func TestComposeCheck(t *testing.T) {
 	}{
 		{"tableau JSON, running", psArray, names, config.StateRunning, ""},
 		{"tous les services", psArray, all, config.StateRunning, ""},
-		{"healthy sans healthcheck", psArray, names, config.StateHealthy, "service worker : conteneur app-worker-1 sans healthcheck"},
-		{"un objet par ligne, conteneur arrêté", psLines, names, config.StateRunning, "service worker : conteneur app-worker-1 exited"},
-		{"healthcheck en cours", psLines, config.ServiceList{Names: []string{"api"}}, config.StateHealthy, "service api : conteneur app-api-1 starting"},
-		{"service sans conteneur", `[{"Name":"app-api-1","Service":"api","State":"running"}]`, names, config.StateRunning, "service worker : aucun conteneur"},
+		{"healthy sans healthcheck", psArray, names, config.StateHealthy, "service worker: container app-worker-1 has no healthcheck"},
+		{"un objet par ligne, conteneur arrêté", psLines, names, config.StateRunning, "service worker: container app-worker-1 exited"},
+		{"healthcheck en cours", psLines, config.ServiceList{Names: []string{"api"}}, config.StateHealthy, "service api: container app-api-1 starting"},
+		{"service sans conteneur", `[{"Name":"app-api-1","Service":"api","State":"running"}]`, names, config.StateRunning, "service worker: no container"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -268,7 +268,7 @@ func TestContainerCheck(t *testing.T) {
 		t.Errorf("conteneur healthy : %v", err)
 	}
 	write(`{"Status":"running"}`)
-	if err := check("db-1", config.StateHealthy); err == nil || !strings.Contains(err.Error(), "sans healthcheck") {
+	if err := check("db-1", config.StateHealthy); err == nil || !strings.Contains(err.Error(), "has no healthcheck") {
 		t.Errorf("healthy sans healthcheck : %v", err)
 	}
 	if err := check("db-1", config.StateRunning); err != nil {

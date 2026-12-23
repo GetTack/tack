@@ -19,13 +19,13 @@ func (m *model) drawPlan(c *canvas) {
 	if p.Config == nil {
 		_, long := problem(p)
 		c.put(2, 2, cut("! "+long, c.w-4), warn)
-		drawKeys(c, hint{"Échap", "retour"})
+		drawKeys(c, hint{"Esc", "back"})
 		return
 	}
 	if p.SourceErr != nil {
-		c.put(2, 2, "Rien à déployer pour l'instant", bold)
+		c.put(2, 2, "Nothing to deploy yet", bold)
 		c.putWrapped(2, 4, c.w-4, c.h-8, "! "+p.SourceErr.Error(), warn)
-		drawKeys(c, hint{"Échap", "retour"})
+		drawKeys(c, hint{"Esc", "back"})
 		return
 	}
 	pv := engine.NewPreview(p.Config, p.Records, p.Source.ShortSHA())
@@ -35,7 +35,7 @@ func (m *model) drawPlan(c *canvas) {
 		x = c.put(x, 2, "  ──▶  ", blue)
 	}
 	if p.Source.SHA == "" {
-		c.put(x, 2, "nouvelle version", bold)
+		c.put(x, 2, "new version", bold)
 	} else {
 		c.put(x, 2, p.Source.ShortSHA(), bold)
 	}
@@ -52,13 +52,13 @@ func (m *model) drawPlan(c *canvas) {
 	if m.compact() {
 		column = 46
 	}
-	c.put(2, y, "Ce que tack va faire", dim)
-	c.put(column+2, y, "Si ça échoue", dim)
+	c.put(2, y, "What tack will do", dim)
+	c.put(column+2, y, "If it fails", dim)
 	y++
 	room := max(1, c.h-y-6)
 	for i, s := range pv.Steps {
 		if i == room-1 && len(pv.Steps) > room {
-			c.put(2, y, fmt.Sprintf("et %s de plus", count(len(pv.Steps)-i, "étape")), dim)
+			c.put(2, y, fmt.Sprintf("and %s more", count(len(pv.Steps)-i, "step")), dim)
 			y++
 			break
 		}
@@ -71,20 +71,20 @@ func (m *model) drawPlan(c *canvas) {
 	y++
 	switch names := irreversible(pv.Steps); {
 	case p.Source.SHA == "" && p.Config.Git.Pull:
-		c.put(2, y, "! git.pull demande un dépôt Git : tack refusera de déployer", warn)
+		c.put(2, y, "! git.pull needs a Git repository: tack will refuse to deploy", warn)
 	case p.Source.Dirty:
-		c.put(2, y, cut("! des fichiers suivis sont modifiés : tack refusera de déployer", c.w-4), warn)
+		c.put(2, y, cut("! tracked files are modified: tack will refuse to deploy", c.w-4), warn)
 	case len(names) > 0:
-		c.put(2, y, cut("! ne s'annule pas en cas de retour : "+strings.Join(names, ", "), c.w-4), warn)
+		c.put(2, y, cut("! not undone by a rollback: "+strings.Join(names, ", "), c.w-4), warn)
 	}
 	if usual := usualDuration(p.Records); usual > 0 {
-		c.put(2, y+1, "Durée habituelle : "+logx.FormatDuration(usual)+".", dim)
+		c.put(2, y+1, "Usual duration: "+logx.FormatDuration(usual)+".", dim)
 	}
-	hints := []hint{{"↵", "déployer"}, {"Échap", "annuler"}}
+	hints := []hint{{"↵", "deploy"}, {"Esc", "cancel"}}
 	if !p.Config.Git.Pull && p.Source.SHA != "" {
-		label := "avec git pull"
+		label := "with git pull"
 		if m.withPull {
-			label = "sans git pull"
+			label = "without git pull"
 		}
 		hints = append(hints, hint{"g", label})
 	}
@@ -93,21 +93,21 @@ func (m *model) drawPlan(c *canvas) {
 
 func (m *model) sourceSummary(p *inventory.Project) string {
 	if p.Source.SHA == "" {
-		return "sans Git : elle portera la date du déploiement"
+		return "no Git: it will carry the deployment date"
 	}
 	branch := p.Source.Branch
 	if branch == "" {
-		branch = "HEAD détachée"
+		branch = "detached HEAD"
 	}
-	text := "branche " + branch
+	text := "branch " + branch
 	switch {
 	case p.AheadTotal > 0:
 		text = count(p.AheadTotal, "commit") + ", " + text
 	case p.LiveTag != "" && p.LiveTag == p.Source.ShortSHA():
-		text += ", déjà en ligne : la même version sera redéployée"
+		text += ", already live: the same version will be deployed again"
 	}
 	if m.withPull {
-		text += fmt.Sprintf(" ; mise à jour depuis %s/%s avant de déployer", p.Config.Git.Remote, p.Config.Git.Branch)
+		text += fmt.Sprintf("; updated from %s/%s before deploying", p.Config.Git.Remote, p.Config.Git.Branch)
 	}
 	return text
 }
@@ -116,18 +116,18 @@ func describeStep(p *inventory.Project, pv engine.Preview, s config.Step) string
 	r := p.Config.Release
 	switch s.Uses {
 	case config.ReleaseTrial:
-		return "démarre à côté" + portSuffix(r.Ports[pv.TrialSlot]) + ", puis " + engine.DescribeCheck(*s.Check)
+		return "starts alongside" + portSuffix(r.Ports[pv.TrialSlot]) + ", then " + engine.DescribeCheck(*s.Check)
 	case config.ReleaseSwitch:
 		if r.Door == nil {
 			return firstLine(s.Run)
 		}
-		return fmt.Sprintf("la porte %s passe au port %d", portOf(r.Door.Listen), r.Ports[pv.TrialSlot])
+		return fmt.Sprintf("door %s moves to port %d", portOf(r.Door.Listen), r.Ports[pv.TrialSlot])
 	case config.ReleaseWatch:
-		return "surveille pendant " + logx.FormatDuration(r.Watch)
+		return "watches for " + logx.FormatDuration(r.Watch)
 	case config.ReleaseStopOld:
-		return "arrête " + pv.LiveTag
+		return "stops " + pv.LiveTag
 	case config.UsesPrune:
-		return "supprime les anciennes images"
+		return "deletes old images"
 	}
 	if s.Run == "" && s.Check != nil {
 		return engine.DescribeCheck(*s.Check)
@@ -146,15 +146,15 @@ func firstLine(script string) string {
 func describeFailure(pv engine.Preview, s config.Step) (string, style) {
 	switch {
 	case s.OnFail == config.OnFailContinue:
-		return "un avertissement, rien de plus", dim
+		return "a warning, nothing more", dim
 	case s.OnFail == config.OnFailRollback && pv.TargetTag == "":
-		return "échec, sans version où revenir", warn
+		return "fails, with no version to go back to", warn
 	case s.OnFail == config.OnFailRollback:
-		return "retour à " + pv.TargetTag, warn
+		return "back to " + pv.TargetTag, warn
 	case s.Uses == config.ReleaseTrial:
-		return "l'essai est retiré", dim
+		return "the trial is removed", dim
 	}
-	return "on s'arrête", dim
+	return "it stops there", dim
 }
 
 func irreversible(steps []config.Step) []string {
@@ -170,9 +170,9 @@ func irreversible(steps []config.Step) []string {
 func (m *model) drawDeploy(c *canvas) {
 	if m.pending != nil {
 		left := max(1, int(math.Ceil(m.pending.at.Sub(m.now).Seconds())))
-		c.put(2, 2, fmt.Sprintf("Départ en root dans %d s", left), bold)
-		c.putWrapped(2, 4, c.w-4, 3, "! Une étape mal écrite aurait tous les droits sur ce serveur. Un compte du groupe tack limite les dégâts.", warn)
-		drawKeys(c, hint{"Échap", "annuler"})
+		c.put(2, 2, fmt.Sprintf("Starting as root in %d s", left), bold)
+		c.putWrapped(2, 4, c.w-4, 3, "! A badly written step would have full rights on this server. An account in the tack group limits the damage.", warn)
+		drawKeys(c, hint{"Esc", "cancel"})
 		return
 	}
 	r := m.record()
@@ -193,7 +193,7 @@ func (m *model) drawDeploy(c *canvas) {
 	}
 	m.drawVisitors(c, r)
 	y := 5 + max(6, len(shown))
-	c.put(2, y, "Sortie", dim)
+	c.put(2, y, "Output", dim)
 	if m.log.id == r.ID {
 		tail := max(0, c.h-4-y)
 		drawLogLines(c, m.log.lines[max(0, len(m.log.lines)-tail):], y+1, c.w-2)
@@ -203,14 +203,14 @@ func (m *model) drawDeploy(c *canvas) {
 
 func (m *model) drawVerdict(c *canvas, x int, r *state.Record) {
 	if r.Running() {
-		word := "en cours"
+		word := "running"
 		if r.Kind == state.KindDown {
-			word = "arrêt en cours"
+			word = "stopping"
 		}
 		if r.Status == state.StatusRollingBack {
-			word = "retour en arrière"
+			word = "rolling back"
 		} else if run := m.runs[r.Project]; run != nil && run.interrupted && m.ownsRun() {
-			word = "interruption demandée"
+			word = "interruption requested"
 		}
 		c.put(x, 2, word, blue)
 		c.right(2, logx.FormatDuration(m.now.Sub(r.StartedAt)), dim)
@@ -218,7 +218,7 @@ func (m *model) drawVerdict(c *canvas, x int, r *state.Record) {
 	}
 	_, word, s := outcome(r)
 	if state.IsFinal(r.Status) {
-		word += " en " + logx.FormatDuration(r.Duration())
+		word += " in " + logx.FormatDuration(r.Duration())
 	}
 	c.put(x, 2, word, s)
 	text, ts := r.Error, bad
@@ -236,11 +236,11 @@ func (m *model) drawLaunching(c *canvas) {
 	case m.launchErr != nil:
 		c.put(2, 2, cut("✗ "+m.launchErr.Error(), c.w-4), bad)
 	case run == nil:
-		c.put(2, 2, "ce déploiement n'est plus dans l'historique", dim)
+		c.put(2, 2, "this deployment is no longer in the history", dim)
 	case !run.done:
-		c.put(2, 2, m.spin()+" démarrage", blue)
+		c.put(2, 2, m.spin()+" starting", blue)
 	default:
-		c.put(2, 2, "tack a refusé de démarrer", bad)
+		c.put(2, 2, "tack refused to start", bad)
 		lines := strings.Split(strings.TrimSpace(run.console()), "\n")
 		y := 4
 		for _, line := range lines[max(0, len(lines)-(c.h-8)):] {
@@ -253,18 +253,18 @@ func (m *model) drawLaunching(c *canvas) {
 func (m *model) drawDeployKeys(c *canvas) {
 	switch {
 	case m.confirmStop:
-		text := "Interrompre ce déploiement ? Après la bascule, tack revient à la version précédente."
+		text := "Interrupt this deployment? After the switch, tack goes back to the previous version."
 		if r := m.record(); r != nil && r.Kind == state.KindDown {
-			text = "Interrompre cet arrêt ? Une partie du projet peut continuer de tourner."
+			text = "Interrupt this stop? Part of the project may keep running."
 		}
 		c.put(2, c.h-3, text, warn)
-		drawKeys(c, hint{"↵", "interrompre"}, hint{"Échap", "continuer"})
+		drawKeys(c, hint{"↵", "interrupt"}, hint{"Esc", "continue"})
 	case m.deployFinished():
-		drawKeys(c, hint{"↵", "terminer"}, hint{"l", "log complet"})
+		drawKeys(c, hint{"↵", "done"}, hint{"l", "full log"})
 	case m.canStop():
-		drawKeys(c, hint{"Échap", "laisser tourner en fond"}, hint{"Ctrl+C", "interrompre"})
+		drawKeys(c, hint{"Esc", "leave it running"}, hint{"Ctrl+C", "interrupt"})
 	default:
-		drawKeys(c, hint{"Échap", "laisser tourner en fond"}, hint{"l", "log complet"})
+		drawKeys(c, hint{"Esc", "leave it running"}, hint{"l", "full log"})
 	}
 }
 
@@ -296,7 +296,7 @@ func (m *model) drawStep(c *canvas, y int, s state.StepResult, usual time.Durati
 	case state.StepFailed:
 		c.put(2, y, "✗", bad)
 		c.put(4, y, name, plain)
-		c.put(20, y, "échec", bad)
+		c.put(20, y, "failed", bad)
 	case state.StepRunning, state.StepChecking:
 		c.put(2, y, m.spin(), blue)
 		c.put(4, y, name, plain)
@@ -313,7 +313,7 @@ func (m *model) drawStep(c *canvas, y int, s state.StepResult, usual time.Durati
 	case state.StepSkipped:
 		c.put(2, y, "·", dim)
 		c.put(4, y, name, dim)
-		c.put(20, y, "pas exécuté", dim)
+		c.put(20, y, "not run", dim)
 	default:
 		c.put(2, y, "·", dim)
 		c.put(4, y, name, dim)
@@ -323,7 +323,7 @@ func (m *model) drawStep(c *canvas, y int, s state.StepResult, usual time.Durati
 // drawVisitors dit quelle version reçoit les visiteurs, d'après les étapes.
 func (m *model) drawVisitors(c *canvas, r *state.Record) {
 	const x = 40
-	c.put(x, 4, "Vos visiteurs voient", dim)
+	c.put(x, 4, "Your visitors see", dim)
 	tag, note, s := visitorsSee(r)
 	end := c.put(x, 5, tag, bold)
 	c.put(end+2, 5, cut(note, c.w-end-4), s)
@@ -353,31 +353,31 @@ func (m *model) drawVisitors(c *canvas, r *state.Record) {
 func visitorsSee(r *state.Record) (tag, note string, s style) {
 	previous := r.PreviousTag
 	if previous == "" {
-		previous = "rien"
+		previous = "nothing"
 	}
 	switch {
 	case r.Kind == state.KindDown && r.Status == state.StatusSucceeded:
-		return "rien", "projet arrêté", dim
+		return "nothing", "project stopped", dim
 	case r.Kind == state.KindDown && state.IsFinal(r.Status):
-		return "incertain", "arrêt inachevé", warn
+		return "uncertain", "stop not finished", warn
 	case r.Kind == state.KindDown:
-		return previous, "arrêt en cours", blue
+		return previous, "stopping", blue
 	case r.Status == state.StatusSucceeded, r.Confirmed:
-		return r.Tag, "la nouvelle version", good
+		return r.Tag, "the new version", good
 	case r.Status == state.StatusRolledBack && r.Rollback != nil:
-		return r.Rollback.TargetTag, "remise en ligne", good
+		return r.Rollback.TargetTag, "back online", good
 	case !r.Activated:
-		return previous, "pas encore touchée", good
+		return previous, "not touched yet", good
 	case r.Slot == "" || state.IsFinal(r.Status):
 		// Sans release, l'activation remplace la version en place.
-		return "incertain", "l'activation a commencé", warn
+		return "uncertain", "activation started", warn
 	}
 	for _, step := range r.Steps {
 		if step.Name == "switch" && step.Status == state.StepOK {
-			return r.Tag, "sous surveillance", blue
+			return r.Tag, "being watched", blue
 		}
 	}
-	return previous, "bascule en cours", blue
+	return previous, "switching", blue
 }
 
 // checkResult lit le résultat d'un essai de check dans une ligne de tack.
@@ -387,8 +387,8 @@ func checkResult(l logLine) (ok, isCheck bool) {
 	}
 	switch {
 	case strings.HasPrefix(l.text, "check "):
-		return strings.Contains(l.text, " : réussi "), true
-	case strings.HasPrefix(l.text, "surveillance "):
+		return strings.Contains(l.text, " passed (attempt "), true
+	case strings.HasPrefix(l.text, "watch (slot "):
 		return false, true
 	}
 	return false, false

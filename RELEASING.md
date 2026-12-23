@@ -1,44 +1,44 @@
-# Publier une version
+# Publishing a version
 
-Les binaires sont construits et publiés par GoReleaser (`.goreleaser.yaml`) quand un tag `v*` est poussé (`.github/workflows/release.yml`). Ils sont publiés sur GitHub Releases avec `SHA256SUMS`, sa signature `SHA256SUMS.minisig` et `install.sh`.
+The binaries are built and published by GoReleaser (`.goreleaser.yaml`) when a `v*` tag is pushed (`.github/workflows/release.yml`). They are published on GitHub Releases with `SHA256SUMS`, its signature `SHA256SUMS.minisig` and `install.sh`.
 
-## Une seule fois : la clé de signature
+## Once only: the signing key
 
-1. Générez une paire de clés minisign **sans mot de passe** : la CI doit pouvoir signer sans interaction.
+1. Generate a minisign key pair **without a password**: CI must be able to sign without interaction.
 
    ```sh
    minisign -G -E -W -p tack.pub -s tack.key
    ```
 
-   `-E` impose une clé Ed25519. Sans cette option, minisign 2 crée une clé que les versions 0.x (Ubuntu, Debian, la CI) ne savent pas lire. Avec minisign 0.x, retirez `-E`.
+   `-E` forces an Ed25519 key. Without this option, minisign 2 creates a key that 0.x versions (Ubuntu, Debian, CI) cannot read. With minisign 0.x, drop `-E`.
 
-2. Dans GitHub, ouvrez **Settings > Secrets and variables > Actions** et créez le secret `MINISIGN_SECRET_KEY` avec le contenu complet de `tack.key`. Gardez ensuite une copie de `tack.key` hors ligne, puis supprimez-la de la machine.
-3. Recopiez la clé publique, c'est-à-dire la seconde ligne de `tack.pub` (elle commence par `RW`), dans `install.sh` :
+2. In GitHub, open **Settings > Secrets and variables > Actions** and create the secret `MINISIGN_SECRET_KEY` with the full content of `tack.key`. Then keep a copy of `tack.key` offline, and delete it from the machine.
+3. Copy the public key, meaning the second line of `tack.pub` (it starts with `RW`), into `install.sh`:
 
    ```sh
    MINISIGN_PUBKEY="RW..."
    ```
 
-   Publiez-la aussi dans le README (deux commandes `minisign -Vm`). Tant que `MINISIGN_PUBKEY` est vide, `install.sh` refuse de s'exécuter, et le workflow de publication échoue.
+   Publish it in the README too (two `minisign -Vm` commands). As long as `MINISIGN_PUBKEY` is empty, `install.sh` refuses to run, and the publishing workflow fails.
 
-## À chaque version
+## For each version
 
-1. Vérifiez que `make test lint` passe et que la CI de `main` est verte.
-2. Taguez et poussez :
+1. Check that `make test lint` passes and that CI on `main` is green.
+2. Tag and push:
 
    ```sh
    git tag -a v0.1.0 -m "tack 0.1.0"
    git push origin v0.1.0
    ```
 
-3. Le workflow lance les tests, construit les binaires linux/amd64 et linux/arm64, signe `SHA256SUMS`, publie la version et vérifie la signature publiée.
-4. Signez `install.sh`, puis publiez les deux fichiers à la racine de `tack.naosis.me`, à côté du site (dépôt `gettack/site`) :
+3. The workflow runs the tests, builds the linux/amd64 and linux/arm64 binaries, signs `SHA256SUMS`, publishes the version and checks the published signature.
+4. Sign `install.sh`, then publish both files at the root of `tack.naosis.me`, next to the site (`gettack/site` repository):
 
    ```sh
-   minisign -S -s tack.key -m install.sh      # produit install.sh.minisig
+   minisign -S -s tack.key -m install.sh      # produces install.sh.minisig
    ```
 
-5. Contrôlez le résultat sur une machine vierge :
+5. Check the result on a clean machine:
 
    ```sh
    curl -fsSL https://tack.naosis.me/install.sh | sh -s -- --version 0.1.0

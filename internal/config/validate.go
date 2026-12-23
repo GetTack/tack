@@ -66,17 +66,17 @@ func (v *validator) resolve(f *File) *Project {
 	}
 	switch {
 	case f.Version == 0:
-		v.errorf(fieldPath{"version"}, "requis (valeur acceptée : 1)")
+		v.errorf(fieldPath{"version"}, "required (accepted value: 1)")
 	case f.Version != 1:
-		v.errorf(fieldPath{"version"}, "seule la valeur 1 est acceptée (reçu %d)", f.Version)
+		v.errorf(fieldPath{"version"}, "only the value 1 is accepted (got %d)", f.Version)
 	}
 	if !projectNameRe.MatchString(f.Name) {
-		v.errorf(fieldPath{"name"}, "« %s » invalide : 2 à 40 caractères parmi a-z, 0-9 et -, sans - initial", f.Name)
+		v.errorf(fieldPath{"name"}, "invalid value \"%s\": 2 to 40 characters among a-z, 0-9 and -, not starting with -", f.Name)
 	}
 	v.resolveGit(&p.Git)
 	if f.History.Keep != nil {
 		if *f.History.Keep < 1 {
-			v.errorf(fieldPath{"history", "keep"}, "doit valoir au moins 1")
+			v.errorf(fieldPath{"history", "keep"}, "must be at least 1")
 		}
 		p.HistoryKeep = *f.History.Keep
 	}
@@ -90,7 +90,7 @@ func (v *validator) resolve(f *File) *Project {
 	p.Down = v.down(f.Down, p.Compose, p.Release)
 	for _, s := range p.Steps {
 		if s.Activates() && p.Rollback == nil {
-			v.errorf(fieldPath{"steps"}.index(s.index).key("on_fail"), "on_fail: rollback demande un bloc rollback (ou une section compose, qui fournit compose/rollback)")
+			v.errorf(fieldPath{"steps"}.index(s.index).key("on_fail"), "on_fail: rollback needs a rollback block (or a compose section, which provides compose/rollback)")
 		}
 	}
 	v.checkReleaseOrder(f, p)
@@ -110,10 +110,10 @@ func (v *validator) resolveGit(g *GitSpec) {
 		g.Branch = defaultBranch
 	}
 	if !gitRefRe.MatchString(g.Remote) {
-		v.errorf(fieldPath{"git", "remote"}, "« %s » invalide", g.Remote)
+		v.errorf(fieldPath{"git", "remote"}, "invalid value \"%s\"", g.Remote)
 	}
 	if !gitRefRe.MatchString(g.Branch) || strings.Contains(g.Branch, "..") {
-		v.errorf(fieldPath{"git", "branch"}, "« %s » invalide", g.Branch)
+		v.errorf(fieldPath{"git", "branch"}, "invalid value \"%s\"", g.Branch)
 	}
 }
 
@@ -131,7 +131,7 @@ func (v *validator) readEnvFile(path string) (string, map[string]string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if ignored, ok := gitx.IsIgnored(ctx, v.dir, path); ok && !ignored {
-			v.warnf(p, "%s est dans le projet et n'est pas ignoré par Git : ajoutez %s à .gitignore, ou placez-le dans /etc/tack", path, rel)
+			v.warnf(p, "%s is in the project and not ignored by Git: add %s to .gitignore, or move it to /etc/tack", path, rel)
 		}
 	}
 	return path, env
@@ -177,7 +177,7 @@ func (v *validator) interpolated(p fieldPath, s string, stepEnv map[string]strin
 		return os.Getenv(name), true
 	})
 	if err != nil {
-		v.errorf(p, "%v (variables disponibles : intégrées TACK_*, env_file, environnement du processus)", err)
+		v.errorf(p, "%v (available variables: built-in TACK_*, env_file, process environment)", err)
 		return "", false
 	}
 	return preview, true
@@ -191,7 +191,7 @@ func (v *validator) checkURL(p fieldPath, raw string, stepEnv map[string]string)
 	}
 	u, err := url.Parse(preview)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		v.errorf(p, "URL invalide : http:// ou https:// suivi d'un hôte attendu")
+		v.errorf(p, "invalid URL: expected http:// or https:// followed by a host")
 	}
 }
 
@@ -203,7 +203,7 @@ func (v *validator) checkUniqueNames(p *Project) {
 				continue
 			}
 			if seen[s.Name] {
-				v.errorf(base.index(s.index).key("name"), "nom « %s » déjà utilisé par une autre étape", s.Name)
+				v.errorf(base.index(s.index).key("name"), "name \"%s\" is already used by another step", s.Name)
 			}
 			seen[s.Name] = true
 		}
@@ -242,31 +242,31 @@ func (v *validator) notify(ns *NotifySpec) Notify {
 		global = v.events(base.key("on"), ns.On)
 	}
 	if len(ns.Channels) == 0 {
-		v.errorf(base.key("channels"), "au moins un canal est requis")
+		v.errorf(base.key("channels"), "at least one channel is required")
 	}
 	var n Notify
 	for i, spec := range ns.Channels {
 		p := base.key("channels").index(i)
 		fields, ok := channelFields[spec.Type]
 		if !ok {
-			v.errorf(p.key("type"), "« %s » inconnu (discord, slack, telegram, ntfy, webhook)", spec.Type)
+			v.errorf(p.key("type"), "unknown value \"%s\" (discord, slack, telegram, ntfy, webhook)", spec.Type)
 			continue
 		}
 		for _, field := range channelValues(spec) {
 			name, value := field.name, field.value
 			switch {
 			case value == "" && slices.Contains(fields.required, name):
-				v.errorf(p.key(name), "requis pour un canal %s", spec.Type)
+				v.errorf(p.key(name), "required for a %s channel", spec.Type)
 			case value == "":
 			case !slices.Contains(fields.required, name) && !slices.Contains(fields.optional, name):
-				v.errorf(p.key(name), "ne s'applique pas à un canal %s", spec.Type)
+				v.errorf(p.key(name), "does not apply to a %s channel", spec.Type)
 			case name == "url":
 				v.checkURL(p.key(name), value, nil)
 			default:
 				v.interpolated(p.key(name), value, nil)
 			}
 			if value != "" && slices.Contains(fields.secret, name) && !strings.Contains(value, "${") {
-				v.warnf(p.key(name), "valeur écrite en dur dans tack.yml : placez-la dans env_file et écrivez ${VARIABLE}")
+				v.warnf(p.key(name), "value hard-coded in tack.yml: put it in env_file and write ${VARIABLE}")
 			}
 		}
 		if spec.Type == "ntfy" && spec.URL == "" {
@@ -284,7 +284,7 @@ func (v *validator) notify(ns *NotifySpec) Notify {
 func (v *validator) events(p fieldPath, events []string) []string {
 	for i, e := range events {
 		if !slices.Contains(Events, e) {
-			v.errorf(p.index(i), "événement « %s » inconnu (%s)", e, strings.Join(Events, ", "))
+			v.errorf(p.index(i), "unknown event \"%s\" (%s)", e, strings.Join(Events, ", "))
 		}
 	}
 	return events

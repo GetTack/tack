@@ -88,13 +88,13 @@ rollback:
 	if h.mark("current") != tag {
 		t.Errorf("version servie %q, attendu %q", h.mark("current"), tag)
 	}
-	if log := h.logOf(rec.ID); !strings.Contains(log, "[build] out | build "+tag+" deploy main") || !strings.Contains(log, "check http : réussi") {
+	if log := h.logOf(rec.ID); !strings.Contains(log, "[build] out | build "+tag+" deploy main") || !strings.Contains(log, "check http passed") {
 		t.Errorf("log incomplet :\n%s", log)
 	}
 	if got := strings.Join(hook.events(t), ","); got != "started,succeeded" {
 		t.Errorf("notifications : %s", got)
 	}
-	if !strings.Contains(h.console.String(), "✓ SUCCEEDED en") {
+	if !strings.Contains(h.console.String(), "✓ SUCCEEDED in") {
 		t.Errorf("console :\n%s", h.console.String())
 	}
 	h.assertUnlocked()
@@ -120,7 +120,7 @@ func TestFailedActivationRollsBackToPreviousVersion(t *testing.T) {
 	if rec.Steps[3].Status != state.StepSkipped || rec.Rollback.Steps[0].Status != state.StepOK {
 		t.Errorf("étapes : %+v / %+v", rec.Steps, rec.Rollback.Steps)
 	}
-	if len(rec.Warnings) != 1 || !strings.Contains(rec.Warnings[0], "non réversibles déjà exécutées : migrate") {
+	if len(rec.Warnings) != 1 || !strings.Contains(rec.Warnings[0], "irreversible steps that already ran: migrate") {
 		t.Errorf("avertissements : %v", rec.Warnings)
 	}
 	p := hook.payload(t, "rolled_back")
@@ -136,7 +136,7 @@ func TestFirstDeployWithFailedActivationFails(t *testing.T) {
 	newWebhook(t)
 	h := newHarness(t, appYML, broken())
 	rec := h.assertStatus(h.deploy(), engine.ExitFailed, state.StatusFailed, state.ReasonStepFailed)
-	if rec.Rollback != nil || !strings.Contains(rec.Error, "aucune version précédente") || h.mark("rollback") != "" {
+	if rec.Rollback != nil || !strings.Contains(rec.Error, "no previous version") || h.mark("rollback") != "" {
 		t.Errorf("aucun rollback attendu : %+v", rec)
 	}
 }
@@ -150,13 +150,13 @@ func TestFailingRollbackNeedsManualIntervention(t *testing.T) {
 		"tack.yml":    strings.Replace(appYML, `run: echo "$TACK_TAG $TACK_KIND`, `run: exit 7; echo "$TACK_TAG $TACK_KIND`, 1),
 	})
 	rec := h.assertStatus(h.deploy(), engine.ExitRollbackFailed, state.StatusRollbackFailed, state.ReasonStepFailed)
-	if rec.Rollback.Steps[0].Status != state.StepFailed || !strings.Contains(rec.Error, "rollback en échec : up-previous : code de sortie 7") {
+	if rec.Rollback.Steps[0].Status != state.StepFailed || !strings.Contains(rec.Error, "rollback failed: up-previous: exit code 7") {
 		t.Errorf("enregistrement : %+v", rec)
 	}
 	if p := hook.payload(t, "rollback_failed"); p["status"] != "ROLLBACK_FAILED" {
 		t.Errorf("notification : %v", p)
 	}
-	if !strings.Contains(h.console.String(), "intervention manuelle requise") {
+	if !strings.Contains(h.console.String(), "manual action required") {
 		t.Errorf("console :\n%s", h.console.String())
 	}
 }
@@ -174,7 +174,7 @@ steps:
     run: "true"
 `, nil)
 	rec := h.assertStatus(h.deploy(), engine.ExitSucceeded, state.StatusSucceeded, "")
-	if len(rec.Warnings) != 1 || !strings.Contains(rec.Warnings[0], "étape optional en échec, ignoré (on_fail: continue)") {
+	if len(rec.Warnings) != 1 || !strings.Contains(rec.Warnings[0], "step optional failed, ignored (on_fail: continue)") {
 		t.Errorf("avertissements : %v", rec.Warnings)
 	}
 
@@ -196,7 +196,7 @@ rollback:
 	if rec.FailedStep != "smoke" || rec.Steps[2].Status != state.StepSkipped || h.mark("never") != "" || rec.Rollback != nil {
 		t.Errorf("on_fail: abort doit arrêter sans rollback : %+v", rec)
 	}
-	if len(rec.Warnings) != 1 || !strings.Contains(rec.Warnings[0], "une étape d'activation a été exécutée") {
+	if len(rec.Warnings) != 1 || !strings.Contains(rec.Warnings[0], "an activation step ran") {
 		t.Errorf("avertissements : %v", rec.Warnings)
 	}
 }
@@ -205,7 +205,7 @@ func TestStepTimeoutFailsTheStep(t *testing.T) {
 	h := newHarness(t, "version: 1\nname: app\nsteps:\n  - name: slow\n    run: sleep 10\n    timeout: 1s\n", nil)
 	start := time.Now()
 	rec := h.assertStatus(h.deploy(), engine.ExitFailed, state.StatusFailed, state.ReasonStepFailed)
-	if rec.Steps[0].Error != "délai de l'étape dépassé (timeout: 1s)" || time.Since(start) > 8*time.Second {
+	if rec.Steps[0].Error != "step time limit exceeded (timeout: 1s)" || time.Since(start) > 8*time.Second {
 		t.Errorf("étape : %+v en %s", rec.Steps[0], time.Since(start))
 	}
 }
@@ -213,7 +213,7 @@ func TestStepTimeoutFailsTheStep(t *testing.T) {
 func TestGlobalTimeoutBeforeActivationAborts(t *testing.T) {
 	h := newHarness(t, "version: 1\nname: app\ntimeout: 1s\nsteps:\n  - name: slow\n    run: sleep 10\n  - name: next\n    run: \"true\"\n", nil)
 	rec := h.assertStatus(h.deploy(), engine.ExitAborted, state.StatusAborted, state.ReasonTimeout)
-	if !strings.Contains(rec.Error, "délai global dépassé") || rec.Steps[1].Status != state.StepSkipped {
+	if !strings.Contains(rec.Error, "overall time limit exceeded") || rec.Steps[1].Status != state.StepSkipped {
 		t.Errorf("enregistrement : %+v", rec)
 	}
 }
@@ -271,7 +271,7 @@ func TestOrphanIsAbortedOnNextRun(t *testing.T) {
 	if p := hook.payload(t, "aborted"); p["deployment_id"] != orphan.ID || p["reason"] != "process_lost" {
 		t.Errorf("notification de l'orphelin : %v", p)
 	}
-	if !strings.Contains(h.console.String(), "état de la production incertain") {
+	if !strings.Contains(h.console.String(), "the state of production is uncertain") {
 		t.Errorf("console :\n%s", h.console.String())
 	}
 }
@@ -313,7 +313,7 @@ steps:
 			t.Errorf("le secret apparaît dans %s :\n%s", name, text)
 		}
 	}
-	if !strings.Contains(log, "le secret est ***") || !strings.Contains(log, "court : abc") || !strings.Contains(rec.Error, "« *** »") {
+	if !strings.Contains(log, "le secret est ***") || !strings.Contains(log, "court : abc") || !strings.Contains(rec.Error, `"***"`) {
 		t.Errorf("masquage attendu dans le log et l'erreur :\n%s\n%s", log, rec.Error)
 	}
 }
@@ -326,7 +326,7 @@ func TestUnreachableNotificationDoesNotChangeOutcome(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 20*time.Second {
 		t.Errorf("délai ajouté par les notifications : %s", elapsed)
 	}
-	if !strings.Contains(h.console.String(), "⚠ notification succeeded non envoyée (canal 1 (webhook))") {
+	if !strings.Contains(h.console.String(), "⚠ notification succeeded not sent (channel 1 (webhook))") {
 		t.Errorf("avertissement attendu :\n%s", h.console.String())
 	}
 }
@@ -340,7 +340,7 @@ func TestManualRollbackRestoresVersion(t *testing.T) {
 	h.assertStatus(h.deploy(), engine.ExitSucceeded, state.StatusSucceeded, "")
 
 	declined := engine.Rollback(engine.RollbackOptions{Options: h.options(), Confirm: func(_ context.Context, q string) bool {
-		if !strings.Contains(q, "Revenir à "+v1) {
+		if !strings.Contains(q, "Go back to "+v1) {
 			t.Errorf("question : %s", q)
 		}
 		return false
@@ -365,7 +365,7 @@ func TestManualRollbackRestoresVersion(t *testing.T) {
 	}
 
 	code = engine.Rollback(engine.RollbackOptions{Options: h.options(), Ref: "nope"})
-	if code != engine.ExitFailed || !strings.Contains(h.console.String(), "aucun déploiement ne correspond à « nope »") {
+	if code != engine.ExitFailed || !strings.Contains(h.console.String(), `no deployment matches "nope"`) {
 		t.Errorf("référence inconnue : code %d", code)
 	}
 }

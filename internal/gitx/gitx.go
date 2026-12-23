@@ -44,7 +44,7 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 		if errors.As(err, &exitErr) {
 			return "", &Error{Args: args, Code: exitErr.ExitCode(), Stderr: strings.TrimSpace(stderr.String())}
 		}
-		return "", fmt.Errorf("git %s : %w", args[0], err)
+		return "", fmt.Errorf("git %s: %w", args[0], err)
 	}
 	return strings.TrimSpace(string(out)), nil
 }
@@ -57,9 +57,9 @@ type Error struct {
 }
 
 func (e *Error) Error() string {
-	msg := fmt.Sprintf("git %s : code de sortie %d", e.Args[0], e.Code)
+	msg := fmt.Sprintf("git %s: exit code %d", e.Args[0], e.Code)
 	if e.Stderr != "" {
-		msg += " : " + e.Stderr
+		msg += ": " + e.Stderr
 	}
 	return msg
 }
@@ -81,9 +81,9 @@ func hasGitDir(dir string) bool {
 // explainUnreadable dit quoi faire quand Git ne lit pas le dépôt de dir.
 func explainUnreadable(dir string, err error) error {
 	if strings.Contains(err.Error(), "dubious ownership") {
-		return fmt.Errorf("%s appartient à un autre compte et Git refuse de le lire : utilisez ce compte, ou git config --global --add safe.directory %s", dir, dir)
+		return fmt.Errorf("%s belongs to another account and Git refuses to read it: use that account, or git config --global --add safe.directory %s", dir, dir)
 	}
-	return fmt.Errorf("dépôt Git de %s illisible : %w", dir, err)
+	return fmt.Errorf("cannot read the Git repository of %s: %w", dir, err)
 }
 
 // Inspect lit le commit courant, la branche et l'état de l'arbre de dir. Hors
@@ -99,7 +99,7 @@ func Inspect(ctx context.Context, dir string) (Source, error) {
 	}
 	sha, err := git(ctx, dir, "rev-parse", "--verify", "HEAD")
 	if err != nil {
-		return src, fmt.Errorf("le dépôt n'a aucun commit : commitez avant de déployer (%v)", err)
+		return src, fmt.Errorf("the repository has no commits: commit before deploying (%v)", err)
 	}
 	src.SHA = sha
 	// symbolic-ref -q sort avec le code 1, sans message, si HEAD est détachée.
@@ -131,7 +131,7 @@ var shaRe = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
 func Since(ctx context.Context, dir, sha string, limit int) ([]Commit, int, error) {
 	// sha vient de l'historique : il ne doit pas pouvoir devenir une option.
 	if !shaRe.MatchString(sha) {
-		return nil, 0, fmt.Errorf("SHA invalide « %s »", sha)
+		return nil, 0, fmt.Errorf("invalid SHA \"%s\"", sha)
 	}
 	count, err := git(ctx, dir, "rev-list", "--count", sha+"..HEAD")
 	if err != nil {
@@ -149,11 +149,11 @@ func Since(ctx context.Context, dir, sha string, limit int) ([]Commit, int, erro
 	for _, line := range strings.Split(out, "\n") {
 		fields := strings.SplitN(line, "\x00", 3)
 		if len(fields) != 3 {
-			return nil, 0, fmt.Errorf("sortie de git log illisible : %q", line)
+			return nil, 0, fmt.Errorf("cannot read the output of git log: %q", line)
 		}
 		seconds, err := strconv.ParseInt(fields[1], 10, 64)
 		if err != nil {
-			return nil, 0, fmt.Errorf("date de commit illisible : %w", err)
+			return nil, 0, fmt.Errorf("cannot read the commit date: %w", err)
 		}
 		commits = append(commits, Commit{SHA: fields[0], Subject: fields[2], When: time.Unix(seconds, 0)})
 	}
@@ -171,12 +171,12 @@ func Pull(ctx context.Context, dir, remote, branch string) (bool, error) {
 	if src.Branch != branch {
 		current := src.Branch
 		if current == "" {
-			current = "HEAD détachée"
+			current = "detached HEAD"
 		}
-		return false, fmt.Errorf("--pull : la branche courante est « %s », git.branch attend « %s » : git switch %s", current, branch, branch)
+		return false, fmt.Errorf("--pull: the current branch is \"%s\", git.branch expects \"%s\": git switch %s", current, branch, branch)
 	}
 	if _, err := git(ctx, dir, "fetch", "--quiet", remote, "refs/heads/"+branch); err != nil {
-		return false, fmt.Errorf("--pull : récupération de %s/%s impossible : %w", remote, branch, err)
+		return false, fmt.Errorf("--pull: cannot fetch %s/%s: %w", remote, branch, err)
 	}
 	fetched, err := git(ctx, dir, "rev-parse", "--verify", "FETCH_HEAD")
 	if err != nil {
@@ -190,10 +190,10 @@ func Pull(ctx context.Context, dir, remote, branch string) (bool, error) {
 			// Le dépôt local est en avance sur le distant : rien à récupérer.
 			return false, nil
 		}
-		return false, fmt.Errorf("--pull : %s et %s/%s ont divergé, aucune modification faite : réconciliez le dépôt à la main", branch, remote, branch)
+		return false, fmt.Errorf("--pull: %s and %s/%s have diverged, nothing was changed: reconcile the repository by hand", branch, remote, branch)
 	}
 	if _, err := git(ctx, dir, "merge", "--ff-only", "--quiet", fetched); err != nil {
-		return false, fmt.Errorf("--pull : avance rapide impossible : %w", err)
+		return false, fmt.Errorf("--pull: cannot fast-forward: %w", err)
 	}
 	return true, nil
 }

@@ -82,7 +82,7 @@ func TestInterruptAfterActivationWithoutPreviousVersion(t *testing.T) {
 	h := newHarness(t, signalYML, map[string]string{"slow.txt": "up\n"})
 	h.interruptWhen("up")
 	rec := h.assertStatus(h.deploy(), engine.ExitAborted, state.StatusAborted, state.ReasonInterrupted)
-	if len(rec.Warnings) != 1 || !strings.Contains(rec.Warnings[0], "état de la production incertain") {
+	if len(rec.Warnings) != 1 || !strings.Contains(rec.Warnings[0], "the state of production is uncertain") {
 		t.Errorf("avertissements : %v", rec.Warnings)
 	}
 }
@@ -96,7 +96,7 @@ func TestSignalDuringRollbackOnlyWarns(t *testing.T) {
 	h.interruptWhen("up")
 	h.interruptWhen("rollback")
 	h.assertStatus(h.deploy(), engine.ExitRolledBack, state.StatusRolledBack, state.ReasonInterrupted)
-	if h.mark("current") != v1 || !strings.Contains(h.console.String(), "interrompez à nouveau pour l'arrêter de force") {
+	if h.mark("current") != v1 || !strings.Contains(h.console.String(), "interrupt again to force it to stop") {
 		t.Errorf("version servie %q, console :\n%s", h.mark("current"), h.console.String())
 	}
 }
@@ -116,7 +116,7 @@ func TestSecondSignalDuringRollbackForcesStop(t *testing.T) {
 	}()
 	start := time.Now()
 	rec := h.assertStatus(h.deploy(), engine.ExitRollbackFailed, state.StatusRollbackFailed, state.ReasonInterrupted)
-	if time.Since(start) > 15*time.Second || !strings.Contains(rec.Error, "rollback arrêté de force") {
+	if time.Since(start) > 15*time.Second || !strings.Contains(rec.Error, "rollback forced to stop") {
 		t.Errorf("arrêt forcé attendu, obtenu en %s : %s", time.Since(start), rec.Error)
 	}
 	if p := hook.payload(t, "rollback_failed"); p["reason"] != "interrupted" {

@@ -91,11 +91,11 @@ func start(opts Options) (*session, int) {
 		return nil, code
 	}
 	s.intr = newInterrupter(opts.Signals, func() {
-		s.con.printf("\n⚠ rollback en cours : interrompez à nouveau pour l'arrêter de force (la production restera dans un état incertain)\n")
+		s.con.printf("\n⚠ rollback in progress: interrupt again to force it to stop (production will be left in an uncertain state)\n")
 	})
 	s.store = state.New(state.Root(), s.proj.Name)
 	if err := s.store.Init(); err != nil {
-		s.con.printf("✗ historique inaccessible : %v\n", err)
+		s.con.printf("✗ cannot access the history: %v\n", err)
 		s.intr.close()
 		return nil, ExitInternal
 	}
@@ -105,19 +105,19 @@ func start(opts Options) (*session, int) {
 	}
 	orphans, err := s.store.RecoverOrphans(time.Now())
 	if err != nil {
-		s.con.printf("✗ reprise après crash impossible : %v\n", err)
+		s.con.printf("✗ cannot recover after a crash: %v\n", err)
 		s.close()
 		return nil, ExitInternal
 	}
 	for _, o := range orphans {
-		msg := fmt.Sprintf("le déploiement %s (%s) n'a pas été terminé par son processus : marqué ABORTED (process_lost)", o.ID, o.Tag)
+		msg := fmt.Sprintf("deployment %s (%s) was not finished by its process: marked as ABORTED (process_lost)", o.ID, o.Tag)
 		switch {
 		case o.Confirmed:
-			msg += " ; sa version était déjà confirmée : elle est en production"
+			msg += "; its version was already confirmed: it is live"
 		case o.Activated && o.PreviousSlot != "":
-			msg += " ; le prochain essai renverra d'abord le trafic vers la version précédente, qui tourne encore"
+			msg += "; the next trial will first send traffic back to the previous version, which is still running"
 		case o.Activated:
-			msg += " ; il avait commencé l'activation : état de la production incertain"
+			msg += "; it had started the activation: the state of production is uncertain"
 		}
 		s.con.warning(msg)
 	}
@@ -132,7 +132,7 @@ func (s *session) loadConfig(opts config.Options) int {
 	var invalid *config.ValidationError
 	switch {
 	case errors.As(err, &invalid):
-		s.con.printf("✗ %s : configuration invalide\n", s.opts.ConfigPath)
+		s.con.printf("✗ %s: invalid configuration\n", s.opts.ConfigPath)
 		s.con.issues(s.opts.ConfigPath, invalid.Issues, " ")
 		return ExitConfig
 	case err != nil:
@@ -156,25 +156,25 @@ func (s *session) acquireLock() int {
 	case errors.Is(err, state.ErrLocked):
 		msg := fmt.Sprintf("✗ %v", err)
 		if info, err := s.store.ReadLockInfo(); err == nil {
-			msg += fmt.Sprintf(" (pid %d, %s, depuis %s)", info.PID, info.ID, info.StartedAt.Local().Format("15:04:05"))
+			msg += fmt.Sprintf(" (pid %d, %s, since %s)", info.PID, info.ID, info.StartedAt.Local().Format("15:04:05"))
 		}
 		if s.opts.Wait > 0 {
-			msg += fmt.Sprintf(" : toujours détenu après %s", s.opts.Wait)
+			msg += fmt.Sprintf(": still held after %s", s.opts.Wait)
 		} else {
-			msg += " : relancez avec --wait 5m pour attendre la fin"
+			msg += ": run again with --wait 5m to wait for it to finish"
 		}
 		s.con.printf("%s\n", msg)
 		return ExitLocked
 	case errors.Is(err, errInterrupted):
-		s.con.printf("✗ interrompu pendant l'attente du verrou\n")
+		s.con.printf("✗ interrupted while waiting for the lock\n")
 		return ExitAborted
 	case err != nil:
-		s.con.printf("✗ verrou : %v\n", err)
+		s.con.printf("✗ lock: %v\n", err)
 		return ExitInternal
 	}
 	s.lock = lock
 	if err := lock.SetInfo(state.LockInfo{PID: os.Getpid(), StartedAt: time.Now()}); err != nil {
-		s.con.warning(fmt.Sprintf("description du verrou non écrite : %v", err))
+		s.con.warning(fmt.Sprintf("lock description not written: %v", err))
 	}
 	return 0
 }
@@ -183,18 +183,18 @@ func (s *session) acquireLock() int {
 func (s *session) begin(rec *state.Record, notifyVars vars) error {
 	f, err := s.store.CreateLog(rec.ID)
 	if err != nil {
-		return fmt.Errorf("création du log : %w", err)
+		return fmt.Errorf("creating the log: %w", err)
 	}
 	s.logFile = f
 	s.log.SetFile(f)
 	s.rec = rec
 	if err := s.store.Save(rec); err != nil {
-		return fmt.Errorf("écriture de l'enregistrement : %w", err)
+		return fmt.Errorf("writing the record: %w", err)
 	}
 	if err := s.lock.SetInfo(state.LockInfo{PID: rec.PID, ID: rec.ID, StartedAt: rec.StartedAt}); err != nil {
-		s.con.warning(fmt.Sprintf("description du verrou non écrite : %v", err))
+		s.con.warning(fmt.Sprintf("lock description not written: %v", err))
 	}
-	s.log.Event("", fmt.Sprintf("%s %s · %s (%s) · %s · par %s", rec.Kind, rec.Project, rec.Tag, sourceLabel(rec), rec.Host, rec.Author()))
+	s.log.Event("", fmt.Sprintf("%s %s · %s (%s) · %s · by %s", rec.Kind, rec.Project, rec.Tag, sourceLabel(rec), rec.Host, rec.Author()))
 	s.setupNotifier(notifyVars)
 	for _, o := range s.orphans {
 		s.notify(o)
@@ -209,7 +209,7 @@ func (s *session) setupNotifier(v vars) {
 	}
 	n, err := notify.New(s.proj.Notify, v.lookup, s.mask)
 	if err != nil {
-		s.addWarning(fmt.Sprintf("notifications désactivées : %v", err))
+		s.addWarning(fmt.Sprintf("notifications disabled: %v", err))
 		return
 	}
 	s.notifier = n
@@ -232,13 +232,13 @@ func (s *session) notifyEvent(event string, rec *state.Record) {
 func (s *session) save() {
 	if err := s.store.Save(s.rec); err != nil && s.saveErr == nil {
 		s.saveErr = err
-		s.con.printf("\n⚠ enregistrement %s non sauvegardé : %v\n", s.rec.ID, err)
+		s.con.printf("\n⚠ record %s not saved: %v\n", s.rec.ID, err)
 	}
 }
 
 func (s *session) addWarning(msg string) {
 	msg = s.log.Mask(msg)
-	s.log.Event("", "avertissement : "+msg)
+	s.log.Event("", "warning: "+msg)
 	if s.rec != nil {
 		s.rec.Warnings = append(s.rec.Warnings, msg)
 	} else {
@@ -253,22 +253,22 @@ func (s *session) finish() int {
 	now := time.Now()
 	rec.FinishedAt = &now
 	s.save()
-	end := "fin : " + rec.Status
+	end := "end: " + rec.Status
 	if rec.Reason != "" {
 		end += " (" + rec.Reason + ")"
 	}
-	s.log.Event("", end+" en "+logx.FormatDuration(rec.Duration()))
+	s.log.Event("", end+" in "+logx.FormatDuration(rec.Duration()))
 	s.notify(rec)
 	s.con.summary(rec, s.store.LogPath(rec.ID))
 	if s.notifier != nil {
 		for _, w := range s.notifier.Wait() {
-			s.log.Event("", "avertissement : "+w)
+			s.log.Event("", "warning: "+w)
 			s.con.warning(w)
 		}
 	}
 	s.pruneHistory()
 	if s.saveErr != nil {
-		s.con.printf("✗ l'historique n'a pas pu être écrit (%v) : vérifiez %s avant le prochain déploiement\n", s.saveErr, s.store.Dir())
+		s.con.printf("✗ the history could not be written (%v): check %s before the next deployment\n", s.saveErr, s.store.Dir())
 		return ExitInternal
 	}
 	return exitCode(rec.Status)
@@ -285,7 +285,7 @@ func (s *session) pruneHistory() {
 		}
 	}
 	if err != nil {
-		s.con.warning(fmt.Sprintf("rétention de l'historique : %v", err))
+		s.con.warning(fmt.Sprintf("history retention: %v", err))
 	}
 }
 

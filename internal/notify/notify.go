@@ -73,14 +73,14 @@ func New(n config.Notify, lookup func(string) (string, bool), mask *logx.Masker)
 		for _, field := range []*string{&spec.URL, &spec.BotToken, &spec.ChatID, &spec.Topic, &spec.Token, &spec.Secret} {
 			value, err := config.Interpolate(*field, lookup)
 			if err != nil {
-				return nil, fmt.Errorf("canal %d (%s) : %w", i+1, spec.Type, err)
+				return nil, fmt.Errorf("channel %d (%s): %w", i+1, spec.Type, err)
 			}
 			*field = value
 		}
 		d.channels = append(d.channels, channel{
 			ChannelSpec: spec,
 			events:      c.Events,
-			label:       fmt.Sprintf("canal %d (%s)", i+1, spec.Type),
+			label:       fmt.Sprintf("channel %d (%s)", i+1, spec.Type),
 		})
 	}
 	return d, nil
@@ -91,7 +91,7 @@ func New(n config.Notify, lookup func(string) (string, bool), mask *logx.Masker)
 func (d *Dispatcher) Notify(event string, rec *state.Record) {
 	msg, err := buildMessage(event, rec, d.mask)
 	if err != nil {
-		d.warn(fmt.Sprintf("notification %s non construite : %v", event, err))
+		d.warn(fmt.Sprintf("notification %s not built: %v", event, err))
 		return
 	}
 	for _, ch := range d.channels {
@@ -102,7 +102,7 @@ func (d *Dispatcher) Notify(event string, rec *state.Record) {
 		go func() {
 			defer d.wg.Done()
 			if err := d.deliver(ch, msg); err != nil {
-				d.warn(fmt.Sprintf("notification %s non envoyée (%s) : %v", event, ch.label, err))
+				d.warn(fmt.Sprintf("notification %s not sent (%s): %v", event, ch.label, err))
 			}
 		}()
 	}
@@ -158,7 +158,7 @@ type statusError struct {
 	code int
 }
 
-func (e *statusError) Error() string { return fmt.Sprintf("réponse HTTP %d", e.code) }
+func (e *statusError) Error() string { return fmt.Sprintf("HTTP response %d", e.code) }
 
 // permanentError est un échec qu'une nouvelle tentative ne corrigerait pas
 // (URL invalide après interpolation, type de canal inconnu).
@@ -201,11 +201,11 @@ func (d *Dispatcher) send(ch channel, msg message) error {
 	case errors.As(err, &urlErr):
 		// L'erreur d'origine n'est pas gardée : elle cite l'URL, qui peut
 		// contenir un secret.
-		return &permanentError{msg: "URL invalide"}
+		return &permanentError{msg: "invalid URL"}
 	case err != nil:
 		return &permanentError{msg: err.Error()}
 	case req.URL.Scheme != "http" && req.URL.Scheme != "https", req.URL.Host == "":
-		return &permanentError{msg: "URL invalide : http:// ou https:// suivi d'un hôte attendu"}
+		return &permanentError{msg: "invalid URL: expected http:// or https:// followed by a host"}
 	}
 	req.Header.Set("User-Agent", "tack")
 	resp, err := d.client.Do(req)
@@ -259,7 +259,7 @@ func (ch channel) request(ctx context.Context, msg message) (*http.Request, erro
 		}
 		return req, nil
 	default:
-		return nil, fmt.Errorf("type de canal « %s » inconnu", ch.Type)
+		return nil, fmt.Errorf("unknown channel type \"%s\"", ch.Type)
 	}
 }
 

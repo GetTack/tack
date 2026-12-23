@@ -53,17 +53,17 @@ func ownerOf(info fs.FileInfo) string {
 // fichier à un autre compte : un propriétaire inattendu est donc signalé.
 func (r *Record) Author() string {
 	if r.Origin == "" {
-		return r.TriggeredBy + " (non vérifié)"
+		return r.TriggeredBy + " (unverified)"
 	}
 	author := "@" + r.TriggeredBy
 	if r.Origin != OriginUser {
 		author += " (" + r.Origin + ")"
 	}
 	if r.RecoveredBy != "" && r.RecoveredBy != r.TriggeredBy {
-		author += " (clos par @" + r.RecoveredBy + ")"
+		author += " (closed by @" + r.RecoveredBy + ")"
 	}
 	if writer := r.UnexpectedWriter(); writer != "" {
-		author += " (⚠ fichier écrit par @" + writer + ")"
+		author += " (⚠ file written by @" + writer + ")"
 	}
 	return author
 }

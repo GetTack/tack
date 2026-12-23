@@ -14,20 +14,20 @@ func drawListening(c *canvas, x, y, room int, p *inventory.Project) {
 	listeners := p.Listeners()
 	if len(listeners) == 0 {
 		if address := p.CheckedAddress(); address != "" {
-			put("testé sur ", dim)
+			put("tested on ", dim)
 			put(address, plain)
-			put(", l'adresse du check", dim)
+			put(", the check address", dim)
 			return
 		}
-		put("port inconnu : ni porte, ni port Docker, ni check réseau", dim)
+		put("unknown port: no door, no Docker port, no network check", dim)
 		return
 	}
 	first := listeners[0]
-	put("écoute sur ", dim)
+	put("listening on ", dim)
 	put(first.Address, bold)
 	put(" ("+first.Owner+"), "+reach(first.Address), dim)
 	if more := len(listeners) - 1; more > 0 {
-		put(fmt.Sprintf(", et %d de plus", more), dim)
+		put(fmt.Sprintf(", and %d more", more), dim)
 	}
 }
 
@@ -37,11 +37,11 @@ func reach(address string) string {
 	ip := net.ParseIP(host)
 	switch {
 	case err != nil:
-		return "réseau inconnu"
+		return "unknown network"
 	case host == "localhost", ip != nil && ip.IsLoopback():
-		return "ce serveur seul"
+		return "this server only"
 	case host == "", ip != nil && ip.IsUnspecified():
-		return "tous les réseaux"
+		return "all networks"
 	}
-	return "ce réseau seul"
+	return "this network only"
 }

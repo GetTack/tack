@@ -13,27 +13,27 @@ import (
 // fichier ordinaire, non lisible par tous.
 func ReadEnvFile(path string) (map[string]string, error) {
 	if !filepath.IsAbs(path) {
-		return nil, fmt.Errorf("doit être un chemin absolu (reçu « %s »)", path)
+		return nil, fmt.Errorf("must be an absolute path (got \"%s\")", path)
 	}
 	info, err := os.Stat(path)
 	switch {
 	case os.IsNotExist(err):
-		return nil, fmt.Errorf("%s introuvable", path)
+		return nil, fmt.Errorf("%s not found", path)
 	case err != nil:
-		return nil, fmt.Errorf("%s illisible : %v", path, err)
+		return nil, fmt.Errorf("cannot read %s: %v", path, err)
 	case !info.Mode().IsRegular():
-		return nil, fmt.Errorf("%s n'est pas un fichier ordinaire", path)
+		return nil, fmt.Errorf("%s is not a regular file", path)
 	case info.Mode().Perm()&0o004 != 0:
-		return nil, fmt.Errorf("%s est lisible par tous : chmod 640 %s", path, path)
+		return nil, fmt.Errorf("%s is readable by everyone: chmod 640 %s", path, path)
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("%s illisible : %v (le compte doit être membre du groupe propriétaire du fichier)", path, err)
+		return nil, fmt.Errorf("cannot read %s: %v (the account must belong to the group that owns the file)", path, err)
 	}
 	defer f.Close()
 	env, err := ParseEnvFile(f)
 	if err != nil {
-		return nil, fmt.Errorf("%s : %w", path, err)
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return env, nil
 }
@@ -56,14 +56,14 @@ func ParseEnvFile(r io.Reader) (map[string]string, error) {
 		key, raw, ok := strings.Cut(line, "=")
 		key = strings.TrimSpace(key)
 		if !ok {
-			return nil, fmt.Errorf("ligne %d : « = » manquant (format attendu : CLE=valeur)", n)
+			return nil, fmt.Errorf("line %d: missing \"=\" (expected format: KEY=value)", n)
 		}
 		if !varNameRe.MatchString(key) {
-			return nil, fmt.Errorf("ligne %d : nom de variable invalide « %s »", n, key)
+			return nil, fmt.Errorf("line %d: invalid variable name \"%s\"", n, key)
 		}
 		value, err := parseEnvValue(strings.TrimSpace(raw))
 		if err != nil {
-			return nil, fmt.Errorf("ligne %d : %v", n, err)
+			return nil, fmt.Errorf("line %d: %v", n, err)
 		}
 		env[key] = value
 	}
@@ -85,7 +85,7 @@ func parseEnvValue(raw string) (string, error) {
 		case c == quote:
 			rest := strings.TrimSpace(raw[i+1:])
 			if rest != "" && !strings.HasPrefix(rest, "#") {
-				return "", fmt.Errorf("texte inattendu après le guillemet fermant : « %s »", rest)
+				return "", fmt.Errorf("unexpected text after the closing quote: \"%s\"", rest)
 			}
 			return b.String(), nil
 		case c == '\\' && quote == '"' && i+1 < len(raw):
@@ -103,5 +103,5 @@ func parseEnvValue(raw string) (string, error) {
 			b.WriteByte(c)
 		}
 	}
-	return "", fmt.Errorf("guillemet fermant %c manquant (les valeurs sur plusieurs lignes ne sont pas acceptées)", quote)
+	return "", fmt.Errorf("missing closing quote %c (multi-line values are not supported)", quote)
 }

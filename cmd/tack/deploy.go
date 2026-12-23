@@ -71,11 +71,11 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "✗ %v\n", err)
 		return engine.ExitConfig
 	}
-	rollback := "aucun"
+	rollback := "none"
 	if p.Rollback != nil {
-		rollback = fmt.Sprintf("%d étape(s)", len(p.Rollback))
+		rollback = fmt.Sprintf("%d step(s)", len(p.Rollback))
 	}
-	fmt.Fprintf(stdout, "✓ %s valide : %s, %d étape(s), rollback : %s, %d canal(aux) de notification\n",
+	fmt.Fprintf(stdout, "✓ %s is valid: %s, %d step(s), rollback: %s, %d notification channel(s)\n",
 		f.file, p.Name, len(p.Steps), rollback, len(p.Notify.Channels))
 	return 0
 }
@@ -143,7 +143,7 @@ func canConfirm(stdout io.Writer) bool {
 	if isTerminal(os.Stdin) {
 		return true
 	}
-	fmt.Fprintln(stdout, "✗ pas de terminal pour confirmer : relancez avec --yes")
+	fmt.Fprintln(stdout, "✗ no terminal to confirm: run again with --yes")
 	return false
 }
 
@@ -154,7 +154,7 @@ func cmdNotify(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	if len(positional) != 1 || positional[0] != "test" {
-		fmt.Fprintln(stderr, "tack : utilisation : tack notify test")
+		fmt.Fprintln(stderr, "tack: usage: tack notify test")
 		return engine.ExitConfig
 	}
 	return engine.NotifyTest(engine.Options{ConfigPath: f.file, Console: stdout})
@@ -162,5 +162,5 @@ func cmdNotify(args []string, stdout, stderr io.Writer) int {
 
 // formatTime affiche une date locale courte.
 func formatTime(t time.Time) string {
-	return t.Local().Format("02/01/2006 15:04:05")
+	return t.Local().Format("2006-01-02 15:04:05")
 }

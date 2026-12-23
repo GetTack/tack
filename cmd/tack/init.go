@@ -20,79 +20,79 @@ import (
 
 var composeFiles = []string{"compose.yml", "compose.yaml", "docker-compose.yml", "docker-compose.yaml"}
 
-const genericTemplate = `# Déploiement de {{.Name}} par tack : https://github.com/gettack/tack
+const genericTemplate = `# Deployment of {{.Name}} by tack: https://github.com/gettack/tack
 version: 1
 name: {{.Name}}
-# Secrets CLE=valeur, hors du dépôt, non lisibles par tous (chmod 640) :
+# KEY=value secrets, outside the repository, not readable by everyone (chmod 640):
 # env_file: /etc/tack/{{.Name}}.env
 timeout: 30m
 
 git:
   remote: origin
   branch: main
-  pull: false # true : fetch + merge --ff-only avant chaque déploiement
+  pull: false # true: fetch + merge --ff-only before each deployment
 
 steps:
-  # Remplacez chaque A_REMPLACER par votre commande : d'ici là, tack ne déploie rien.
-  # TACK_TAG vaut le SHA court du commit (la date sans Git) : c'est lui qui doit
-  # identifier la version installée (image, dossier…).
+  # Replace each REPLACE_ME with your command: until then, tack deploys nothing.
+  # TACK_TAG is the short SHA of the commit (the date without Git): it must
+  # identify the installed version (image, directory…).
   - name: build
-    run: A_REMPLACER # ex. docker build -t {{.Name}}:${TACK_TAG} .
+    run: REPLACE_ME # e.g. docker build -t {{.Name}}:${TACK_TAG} .
 
   - name: start
-    run: A_REMPLACER # ex. ./deploy/start.sh ${TACK_TAG}
+    run: REPLACE_ME # e.g. ./deploy/start.sh ${TACK_TAG}
     check:
       http:
-        url: http://127.0.0.1:8080/health # l'adresse où votre appli répond
+        url: http://127.0.0.1:8080/health # the address where your app responds
         status: 200
       retries: 10
       interval: 3s
-    # Étape d'activation : en cas d'échec ou d'interruption, tack exécute
-    # le bloc rollback pour revenir à la version précédente.
+    # Activation step: if it fails or is interrupted, tack runs the
+    # rollback block to go back to the previous version.
     on_fail: rollback
 
 rollback:
   steps:
-    # Pendant un rollback, TACK_TAG vaut la version à restaurer.
+    # During a rollback, TACK_TAG is the version to restore.
     - name: start-previous
-      run: A_REMPLACER # ex. ./deploy/start.sh ${TACK_TAG}
+      run: REPLACE_ME # e.g. ./deploy/start.sh ${TACK_TAG}
 
-# Ce que lance tack down pour tout arrêter.
+# What tack down runs to stop everything.
 down:
   steps:
     - name: stop
-      run: A_REMPLACER # ex. systemctl stop {{.Name}}
+      run: REPLACE_ME # e.g. systemctl stop {{.Name}}
 
 history:
   keep: 20
 `
 
-const composeTemplate = `# Déploiement de {{.Name}} par tack : https://github.com/gettack/tack
+const composeTemplate = `# Deployment of {{.Name}} by tack: https://github.com/gettack/tack
 version: 1
 name: {{.Name}}
-# Secrets CLE=valeur, hors du dépôt, non lisibles par tous (chmod 640) :
+# KEY=value secrets, outside the repository, not readable by everyone (chmod 640):
 # env_file: /etc/tack/{{.Name}}.env
 timeout: 30m
 
 compose:
   file: {{.ComposeFile}}
-  # Services dont l'image est taguée par TACK_TAG dans {{.ComposeFile}}, par exemple :
+  # Services whose image is tagged with TACK_TAG in {{.ComposeFile}}, for example:
   #   image: {{.Name}}-api:${TACK_TAG:-dev}
-  # Sans ce tag, le rollback est impossible : tack validate le refuse.
+  # Without this tag, rollback is impossible: tack validate refuses it.
   services: [{{.Services}}]
-  health: running # healthy si ces services déclarent un healthcheck
-  keep_images: 5 # versions gardées sur disque pour un rollback sans rebuild
+  health: running # healthy if these services declare a healthcheck
+  keep_images: 5 # versions kept on disk to roll back without a rebuild
 
 steps:
   - uses: compose/build
-  # Une migration doit rester compatible avec la version précédente :
-  # le rollback ne l'annule pas.
+  # A migration must stay compatible with the previous version:
+  # the rollback does not undo it.
   # - name: migrate
   #   run: docker compose run --rm api npm run migrate
   #   reversible: false
-  - uses: compose/up # étape d'activation : rollback automatique en cas d'échec
+  - uses: compose/up # activation step: automatic rollback if it fails
   - uses: compose/prune
-# Pas de bloc rollback ni down : compose/rollback et compose/stop sont utilisés par défaut.
+# No rollback or down block: compose/rollback and compose/stop are used by default.
 
 history:
   keep: 20
@@ -124,7 +124,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		return engine.ExitFailed
 	}
 	if _, err := os.Stat(path); err == nil {
-		fmt.Fprintf(stdout, "✗ %s existe déjà : supprimez-le ou modifiez-le\n", f.file)
+		fmt.Fprintf(stdout, "✗ %s already exists: delete it or edit it\n", f.file)
 		return engine.ExitFailed
 	}
 	dir := filepath.Dir(path)
@@ -146,7 +146,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 	// tack.yml est versionné et ne contient aucun secret : lisible par tous.
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec
 	if errors.Is(err, fs.ErrExist) {
-		fmt.Fprintf(stdout, "✗ %s existe déjà\n", f.file)
+		fmt.Fprintf(stdout, "✗ %s already exists\n", f.file)
 		return engine.ExitFailed
 	}
 	if err == nil {
@@ -156,14 +156,14 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if err != nil {
-		fmt.Fprintf(stdout, "✗ écriture de %s : %v\n", f.file, err)
+		fmt.Fprintf(stdout, "✗ writing %s: %v\n", f.file, err)
 		return engine.ExitFailed
 	}
-	kind, next := "modèle générique", "remplacez les commandes "+config.Placeholder
+	kind, next := "generic template", "replace the commands marked "+config.Placeholder
 	if data.ComposeFile != "" {
-		kind, next = "modèle Docker Compose, d'après "+data.ComposeFile, "relisez-le"
+		kind, next = "Docker Compose template, based on "+data.ComposeFile, "read it over"
 	}
-	fmt.Fprintf(stdout, "✓ %s créé (%s)\nEnsuite : %s, puis tack validate et tack plan.\n", f.file, kind, next)
+	fmt.Fprintf(stdout, "✓ %s created (%s)\nNext: %s, then run tack validate and tack plan.\n", f.file, kind, next)
 	return 0
 }
 

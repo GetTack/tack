@@ -55,7 +55,7 @@ rollback:
 	if first.SHA != "" || first.Tag != first.ID || h.mark("live") != first.Tag {
 		t.Errorf("version : %+v, marque %q", first, h.mark("live"))
 	}
-	if !strings.Contains(h.console.String(), "sans Git, version datée") {
+	if !strings.Contains(h.console.String(), "no Git, dated version") {
 		t.Errorf("message :\n%s", h.console.String())
 	}
 	second := h.assertStatus(h.deploy(), engine.ExitSucceeded, state.StatusSucceeded, "")
@@ -76,7 +76,7 @@ rollback:
 func TestPullWithoutGitIsRefused(t *testing.T) {
 	h := newHarness(t, markConfig("v1"), nil)
 	h.withoutGit()
-	if code := h.deploy(func(o *engine.DeployOptions) { o.Pull = true }); code != engine.ExitFailed || !strings.Contains(h.console.String(), "demandent un dépôt Git") {
+	if code := h.deploy(func(o *engine.DeployOptions) { o.Pull = true }); code != engine.ExitFailed || !strings.Contains(h.console.String(), "need a Git repository") {
 		t.Errorf("code %d :\n%s", code, h.console.String())
 	}
 	if code := engine.Plan(engine.DeployOptions{Options: h.options(), Pull: true}); code != engine.ExitFailed {
@@ -89,7 +89,7 @@ func TestBrokenRepositoryIsNotTakenForNoRepository(t *testing.T) {
 	if err := os.Remove(filepath.Join(h.dir, ".git", "HEAD")); err != nil {
 		t.Fatal(err)
 	}
-	if code := h.deploy(); code != engine.ExitFailed || !strings.Contains(h.console.String(), "illisible") {
+	if code := h.deploy(); code != engine.ExitFailed || !strings.Contains(h.console.String(), "cannot read the Git repository") {
 		t.Errorf("code %d :\n%s", code, h.console.String())
 	}
 }
@@ -129,7 +129,7 @@ func TestPullRefusesDivergedHistoryWithoutChanges(t *testing.T) {
 	local := testutil.Commit(t, h.dir, map[string]string{"local.txt": "l"}, "local")
 
 	code := h.deploy(func(o *engine.DeployOptions) { o.Pull = true })
-	if code != engine.ExitFailed || len(h.records()) != 0 || !strings.Contains(h.console.String(), "ont divergé") {
+	if code != engine.ExitFailed || len(h.records()) != 0 || !strings.Contains(h.console.String(), "have diverged") {
 		t.Fatalf("code %d :\n%s", code, h.console.String())
 	}
 	if head := testutil.Git(t, h.dir, "rev-parse", "HEAD"); head != local {
@@ -145,7 +145,7 @@ func TestPullRequiresConfiguredBranch(t *testing.T) {
 	withRemote(t, h)
 	testutil.Git(t, h.dir, "switch", "-q", "-c", "feature")
 	code := h.deploy(func(o *engine.DeployOptions) { o.Pull = true })
-	if code != engine.ExitFailed || !strings.Contains(h.console.String(), "la branche courante est « feature »") {
+	if code != engine.ExitFailed || !strings.Contains(h.console.String(), `the current branch is "feature"`) {
 		t.Errorf("code %d :\n%s", code, h.console.String())
 	}
 }

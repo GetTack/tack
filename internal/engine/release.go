@@ -119,7 +119,7 @@ func (d *deployment) releaseAction(ctx context.Context, step config.Step, v vars
 		// Sans prévenir la porte : un projet doit pouvoir s'arrêter sans elle.
 		return d.runScript(ctx, step.Run, step.Workdir, v, out)
 	default:
-		return fmt.Errorf("étape de release inconnue : %s", step.Uses)
+		return fmt.Errorf("unknown release step: %s", step.Uses)
 	}
 }
 
@@ -152,13 +152,13 @@ func (d *deployment) startTrial(ctx context.Context, step config.Step, v vars, o
 	}
 	live := d.rec.PreviousSlot
 	if d.switchUncertain && live != "" {
-		d.log.Note(step.Name, "bascule précédente inachevée : trafic renvoyé vers l'emplacement "+live)
+		d.log.Note(step.Name, "previous switch not finished: traffic sent back to slot "+live)
 		if err := d.switchTo(ctx, live, v.with(d.slotVars(live)), out); err != nil {
-			return fmt.Errorf("retour vers la version en production : %w", err)
+			return fmt.Errorf("going back to the live version: %w", err)
 		}
 	}
 	if err := d.stopSlot(ctx, v, out); err != nil {
-		return fmt.Errorf("nettoyage de l'emplacement %s par stop (il doit réussir même si rien ne tourne) : %w", d.rec.Slot, err)
+		return fmt.Errorf("cleaning slot %s with stop (it must succeed even when nothing is running): %w", d.rec.Slot, err)
 	}
 	if port := rel.Ports[d.rec.Slot]; port != 0 {
 		if err := waitPortFree(ctx, port); err != nil {
@@ -173,7 +173,7 @@ func waitPortFree(ctx context.Context, port int) error {
 	deadline := time.Now().Add(portFreeTimeout)
 	for portUsed(port) {
 		if time.Now().After(deadline) {
-			return fmt.Errorf("le port %d de l'essai est déjà utilisé par un autre programme", port)
+			return fmt.Errorf("trial port %d is already used by another program", port)
 		}
 		select {
 		case <-ctx.Done():
@@ -216,7 +216,7 @@ type sharedFailureError struct {
 }
 
 func (e *sharedFailureError) Error() string {
-	return fmt.Sprintf("%v ; la version précédente échoue aussi (%v) : pas de retour en arrière, la cause est sans doute ailleurs", e.current, e.previous)
+	return fmt.Sprintf("%v; the previous version is failing too (%v): not rolling back, the cause is probably elsewhere", e.current, e.previous)
 }
 
 // watch surveille la nouvelle version une fois en production, puis la
@@ -233,7 +233,7 @@ func (d *deployment) watch(ctx context.Context, step config.Step, v vars, out *l
 		env := check.Env{Dir: step.Workdir, Vars: slotVars.list(), Lookup: slotVars.lookup, Output: out.Stdout}
 		return check.Run(ctx, c, env, func(_ int, err error) {
 			if err != nil {
-				d.log.Note(step.Name, fmt.Sprintf("surveillance (emplacement %s) : %v", slot, err))
+				d.log.Note(step.Name, fmt.Sprintf("watch (slot %s): %v", slot, err))
 			}
 		})
 	}
@@ -250,13 +250,13 @@ func (d *deployment) watch(ctx context.Context, step config.Step, v vars, out *l
 			case ctx.Err() != nil:
 				return err
 			case previousErr != nil:
-				d.log.Note(step.Name, "les deux versions échouent : pas de retour en arrière")
+				d.log.Note(step.Name, "both versions are failing: not rolling back")
 				err = &sharedFailureError{current: err, previous: previousErr}
 			case probe(rel.LiveCheck, d.rec.Slot, 1) != nil:
 				return err
 			default:
 				// Une panne commune vient de se terminer entre les deux tests.
-				d.log.Note(step.Name, "la nouvelle version répond à nouveau : pas de retour en arrière")
+				d.log.Note(step.Name, "the new version is responding again: not rolling back")
 				err = nil
 			}
 		}
@@ -287,7 +287,7 @@ func (d *deployment) confirm(ctx context.Context, v vars, out *logx.Output) erro
 	d.save()
 	if d.saveErr != nil {
 		d.rec.Confirmed = false
-		return fmt.Errorf("confirmation non enregistrée : %w", d.saveErr)
+		return fmt.Errorf("confirmation not saved: %w", d.saveErr)
 	}
 	return nil
 }
@@ -296,16 +296,16 @@ func (d *deployment) confirm(ctx context.Context, v vars, out *logx.Output) erro
 // production : c'est un avertissement.
 func (d *deployment) discardTrial() {
 	const name = "stop-trial"
-	budget := fmt.Errorf("délai de l'arrêt de l'essai dépassé")
+	budget := fmt.Errorf("time limit exceeded while stopping the trial")
 	ctx, cancel := d.intr.enterRollback(d.proj.Timeout, budget)
 	defer cancel()
 	out := d.log.Output(name)
 	err := d.stopSlot(ctx, d.vars.with(d.slotVars(d.rec.Slot)), out)
 	out.Close()
 	if err != nil {
-		d.addWarning(fmt.Sprintf("l'essai n'a pas pu être retiré de l'emplacement %s : %v", d.rec.Slot, err))
+		d.addWarning(fmt.Sprintf("the trial could not be removed from slot %s: %v", d.rec.Slot, err))
 		return
 	}
-	d.log.Event(name, "essai retiré de l'emplacement "+d.rec.Slot)
-	d.con.printf("↺ essai retiré (emplacement %s)\n", d.rec.Slot)
+	d.log.Event(name, "trial removed from slot "+d.rec.Slot)
+	d.con.printf("↺ trial removed (slot %s)\n", d.rec.Slot)
 }

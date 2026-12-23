@@ -102,12 +102,12 @@ func failuresByStep(records []*state.Record) []stepFailures {
 
 func (m *model) drawStats(c *canvas) {
 	all := deploys(m.current().Records)
-	drawKeys(c, hint{"l", "logs"}, hint{"Échap", "retour"}, hint{"?", "aide"})
+	drawKeys(c, hint{"l", "logs"}, hint{"Esc", "back"}, hint{"?", "help"})
 	if len(all) == 0 {
-		c.put(2, 2, "Aucun déploiement terminé pour l'instant", bold)
+		c.put(2, 2, "No finished deployment yet", bold)
 		return
 	}
-	c.put(2, 2, count(len(all), "déploiement")+" depuis le "+formatDate(all[len(all)-1].StartedAt, m.now), bold)
+	c.put(2, 2, count(len(all), "deployment")+" since "+formatDate(all[len(all)-1].StartedAt, m.now), bold)
 
 	counts := map[string]int{}
 	for _, r := range all {
@@ -126,13 +126,13 @@ func (m *model) drawStats(c *canvas) {
 		}
 		c.put(2+(len(shown)-1-i)*2, 4, sign, s)
 	}
-	x := c.put(2, 5, "■ "+count(counts[state.StatusSucceeded], "réussi"), good)
-	x = c.put(x+3, 5, "◧ "+count(counts[state.StatusRolledBack], "retour")+" en arrière", warn)
+	x := c.put(2, 5, "■ "+fmt.Sprintf("%d succeeded", counts[state.StatusSucceeded]), good)
+	x = c.put(x+3, 5, "◧ "+fmt.Sprintf("%d rolled back", counts[state.StatusRolledBack]), warn)
 	failed := counts[state.StatusFailed] + counts[state.StatusRollbackFailed] + counts[state.StatusAborted]
-	c.put(x+3, 5, "□ "+count(failed, "échec"), bad)
+	c.put(x+3, 5, "□ "+fmt.Sprintf("%d failed", failed), bad)
 
-	c.put(2, 8, "Où part le temps", dim)
-	c.right(8, "médiane "+logx.FormatDuration(usualDuration(all)), dim)
+	c.put(2, 8, "Where the time goes", dim)
+	c.right(8, "median "+logx.FormatDuration(usualDuration(all)), dim)
 	steps := slowestSteps(all)
 	rows := min(len(steps), max(1, c.h-18))
 	for i, s := range steps[:rows] {
@@ -149,14 +149,14 @@ func (m *model) drawStats(c *canvas) {
 	y := 10 + rows
 	failures := failuresByStep(all)
 	if len(failures) == 0 {
-		c.put(2, y, "Aucune étape n'a échoué", dim)
+		c.put(2, y, "No step has failed", dim)
 		return
 	}
-	c.put(2, y, "Ce qui échoue", dim)
+	c.put(2, y, "What fails", dim)
 	for i, f := range failures[:min(len(failures), max(0, c.h-4-y))] {
 		c.put(2, y+1+i, cut(f.name, 13), plain)
-		c.put(16, y+1+i, fmt.Sprintf("%d fois", f.count), plain)
-		reason := strings.TrimPrefix(f.last.Error, f.name+" : ")
-		c.put(26, y+1+i, cut(formatDate(f.last.StartedAt, m.now)+" : "+reason, c.w-28), dim)
+		c.put(16, y+1+i, count(f.count, "time"), plain)
+		reason := strings.TrimPrefix(f.last.Error, f.name+": ")
+		c.put(26, y+1+i, cut(formatDate(f.last.StartedAt, m.now)+": "+reason, c.w-28), dim)
 	}
 }

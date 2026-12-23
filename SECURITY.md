@@ -1,61 +1,61 @@
-# Sécurité
+# Security
 
-## Signaler une vulnérabilité
+## Reporting a vulnerability
 
-Ne publiez pas de ticket public. Utilisez le signalement privé de GitHub, dans l'onglet **Security** du dépôt, puis **Report a vulnerability**. Nous accusons réception sous 7 jours. Seule la dernière version publiée reçoit des correctifs.
+Do not open a public issue. Use GitHub's private reporting, in the **Security** tab of the repository, then **Report a vulnerability**. We acknowledge reports within 7 days. Only the latest published version receives fixes.
 
-## Modèle de menace
+## Threat model
 
-tack s'exécute sur le serveur avec les droits du compte qui le lance. Il n'ouvre aucun port et ne garde aucun processus entre deux déploiements.
+tack runs on the server with the rights of the account that starts it. Apart from `tack door`, it opens no port and keeps no process running between two deployments.
 
-### Pousser sur la branche déployée, c'est exécuter du code sur le serveur
+### Pushing to the deployed branch means running code on the server
 
-`tack.yml` décrit des commandes shell arbitraires, et tack les exécute : c'est sa raison d'être, comme une CI. Quiconque peut modifier `tack.yml`, un script qu'il appelle ou un `Dockerfile` sur la branche déployée peut donc exécuter du code sur le serveur, au prochain `tack --pull`.
+`tack.yml` describes arbitrary shell commands, and tack runs them: that is its purpose, like a CI. Anyone who can change `tack.yml`, a script it calls or a `Dockerfile` on the deployed branch can therefore run code on the server, at the next `tack deploy --pull`.
 
-- Protégez la branche déployée : revue obligatoire, pas de push direct.
-- Déployez avec un compte dédié (par exemple `deployer`), membre du groupe `tack`, sans autres droits que ceux qu'exigent les étapes.
+- Protect the deployed branch: mandatory review, no direct push.
+- Deploy with a dedicated account (for example `deployer`), member of the `tack` group, with no rights beyond what the steps require.
 
-### Le groupe docker équivaut à root
+### The docker group is equivalent to root
 
-Un membre du groupe `docker` peut lancer un conteneur qui monte `/` du serveur. Si les étapes utilisent Docker, le compte de déploiement est en pratique root. tack n'ajoute personne au groupe `docker` et ne propose aucune mitigation : c'est une propriété de Docker. Docker en mode rootless réduit ce risque, mais il n'est pas pris en charge officiellement par tack pour l'instant.
+A member of the `docker` group can start a container that mounts `/` of the server. If the steps use Docker, the deployment account is root in practice. tack adds nobody to the `docker` group and offers no mitigation: this is a property of Docker. Rootless Docker reduces the risk, but tack does not officially support it for now.
 
-### Root refusé par défaut
+### Root is discouraged
 
-En root, tack prévient et attend 5 secondes avant de déployer, le temps d'annuler ; `--allow-root` supprime cette attente. `tack door` refuse root sans `--allow-root`. Un compte dédié limite les dégâts d'une étape mal écrite.
+As root, tack warns and waits 5 seconds before deploying, long enough to cancel; `--allow-root` skips the wait. `tack door` refuses root without `--allow-root`. A dedicated account limits the damage of a badly written step.
 
 ### Secrets
 
-- Les secrets vont dans `env_file`, hors du dépôt, avec les droits `0600` ou `0640` (`root:tack`). tack refuse un `env_file` lisible par tous. Il avertit si le fichier est dans le dépôt sans être ignoré par Git.
-- Dans `tack.yml`, référencez-les par `${VARIABLE}`. tack avertit quand une URL ou un jeton de notification est écrit en dur.
-- Toute valeur de `env_file` d'au moins 6 caractères est remplacée par `***` dans la console, les logs, l'historique et les notifications. **C'est une protection de dernier recours** : une valeur encodée (base64, URL-encodée), découpée ou transformée n'est pas reconnue. N'affichez pas de secrets dans vos étapes.
-- Les erreurs réseau des checks et des notifications ne citent jamais l'URL appelée, qui contient souvent un jeton.
+- Secrets go into `env_file`, outside the repository, with mode `0600` or `0640` (`root:tack`). tack refuses an `env_file` readable by everyone. It warns if the file is in the repository without being ignored by Git.
+- In `tack.yml`, refer to them with `${VARIABLE}`. tack warns when a notification URL or token is hard-coded.
+- Any value of `env_file` of at least 6 characters is replaced with `***` in the console, the logs, the history and the notifications. **This is a last line of defence**: an encoded (base64, URL-encoded), split or transformed value is not recognised. Do not print secrets in your steps.
+- Network errors of checks and notifications never quote the URL called, which often contains a token.
 
-### Verrou et historique
+### Lock and history
 
-Le verrou (`flock`) empêche deux déploiements simultanés du même projet. L'historique, dans `/var/lib/tack` (`root:tack 2770`), est lisible et modifiable par tous les membres du groupe `tack` : ne donnez ce groupe qu'aux comptes qui déploient.
+The lock (`flock`) prevents two simultaneous deployments of the same project. The history, in `/var/lib/tack` (`root:tack 2770`), can be read and changed by every member of the `tack` group: only give this group to accounts that deploy.
 
-### Qui a déployé
+### Who deployed
 
-`tack status` et `tack history` affichent `@compte` : le compte Linux, établi par le système. `USER=autre tack deploy` n'y change rien. Si un enregistrement a été réécrit par un autre compte, tack affiche `⚠ fichier écrit par @compte`. Les limites :
+`tack status` and `tack history` show `@account`: the Linux account, established by the system. `USER=other tack deploy` changes nothing. If a record was rewritten by another account, tack shows `⚠ file written by @account`. The limits:
 
-- La mention `(ci)` vient de la variable `$CI` : elle est déclarée, pas prouvée. Le compte affiché à côté reste sûr.
-- Plusieurs personnes qui partagent un compte, `deployer` par exemple, sont indiscernables. Donnez à la CI un compte à elle.
-- Un membre du groupe `tack` peut supprimer un enregistrement, et root peut tout modifier. Pour une preuve durable, envoyez les notifications hors du serveur.
+- The `(ci)` mention comes from the `$CI` variable: it is declared, not proven. The account shown next to it remains reliable.
+- Several people sharing one account, `deployer` for example, cannot be told apart. Give CI its own account.
+- A member of the `tack` group can delete a record, and root can change anything. For lasting evidence, send notifications off the server.
 
-### Checks HTTP
+### HTTP checks
 
-Les checks HTTP ne suivent pas les redirections et ne passent jamais par un proxy. `insecure: true` désactive la vérification TLS ; réservez-le à un service local au certificat auto-signé.
+HTTP checks do not follow redirects and never go through a proxy. `insecure: true` disables TLS verification; keep it for a local service with a self-signed certificate.
 
-### Webhooks signés
+### Signed webhooks
 
-Avec `secret`, chaque webhook porte l'en-tête `X-Tack-Signature: sha256=<HMAC-SHA256 hex du corps>`. Le récepteur doit recalculer la signature sur le corps **brut**, avant tout décodage JSON, et la comparer **en temps constant** :
+With `secret`, each webhook carries the header `X-Tack-Signature: sha256=<hex HMAC-SHA256 of the body>`. The receiver must recompute the signature over the **raw** body, before any JSON decoding, and compare it **in constant time**:
 
 ```go
 mac := hmac.New(sha256.New, []byte(secret))
 mac.Write(body)
 expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
 if !hmac.Equal([]byte(expected), []byte(r.Header.Get("X-Tack-Signature"))) {
-	http.Error(w, "signature invalide", http.StatusUnauthorized)
+	http.Error(w, "invalid signature", http.StatusUnauthorized)
 	return
 }
 ```
@@ -66,10 +66,10 @@ if not hmac.compare_digest(expected, request.headers["X-Tack-Signature"]):
     abort(401)
 ```
 
-La signature ne protège pas contre le rejeu. Pour vous en protéger, refusez un `deployment_id` déjà vu pour le même `event`.
+The signature does not protect against replay. To protect yourself, refuse a `deployment_id` already seen for the same `event`.
 
 ### Installation
 
-`tack update` refuse toute version que la clé de publication, inscrite dans le binaire, n'a pas signée. Il vérifie aussi que le binaire reçu annonce la version demandée : une ancienne version signée ne peut pas passer pour une nouvelle. Les redirections hors HTTPS sont refusées. L'interface interroge `github.com` à chaque ouverture, sans rien envoyer sur le serveur ni ses projets ; `TACK_NO_UPDATE_CHECK=1` désactive cette recherche.
+`tack update` refuses any version not signed by the publishing key, which is built into the binary. It also checks that the received binary announces the requested version: an old signed version cannot pass for a new one. Redirects outside HTTPS are refused. The interface queries `github.com` each time it opens, without sending anything about the server or its projects; `TACK_NO_UPDATE_CHECK=1` disables this lookup.
 
-`curl -fsSL https://tack.naosis.me/install.sh | sh` fait confiance à `tack.naosis.me` et à GitHub. Le script vérifie la somme SHA-256 des binaires et, si `minisign` est installé, la signature de `SHA256SUMS`. Pour ne faire confiance à aucun des deux, lisez le script et vérifiez sa signature avant de l'exécuter, ou installez à la main : voir le [README](README.md#installation-manuelle).
+`curl -fsSL https://tack.naosis.me/install.sh | sh` trusts `tack.naosis.me` and GitHub. The script checks the SHA-256 sum of the binaries and, if `minisign` is installed, the signature of `SHA256SUMS`. To trust neither of them, read the script and check its signature before running it, or install by hand: see the [README](README.md#manual-installation).

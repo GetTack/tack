@@ -38,11 +38,11 @@ func (d *deployment) composePrune(ctx context.Context, v vars, out *logx.Output)
 				fmt.Fprintf(out.Stderr, "%v\n", err)
 				continue
 			}
-			fmt.Fprintf(out.Stdout, "supprimée : %s\n", ref)
+			fmt.Fprintf(out.Stdout, "deleted: %s\n", ref)
 		}
 	}
 	if failed > 0 {
-		return fmt.Errorf("%d image(s) non supprimée(s)", failed)
+		return fmt.Errorf("%d image(s) not deleted", failed)
 	}
 	return nil
 }

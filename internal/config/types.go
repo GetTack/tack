@@ -151,7 +151,7 @@ type Duration time.Duration
 func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
 	v, err := time.ParseDuration(n.Value)
 	if n.Kind != yaml.ScalarNode || err != nil || v < 0 {
-		return typeError(n, "durée invalide « %s » (exemples : 30s, 10m, 1h)", n.Value)
+		return typeError(n, "invalid duration \"%s\" (examples: 30s, 10m, 1h)", n.Value)
 	}
 	*d = Duration(v)
 	return nil
@@ -165,14 +165,14 @@ func (s *StatusList) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind == yaml.ScalarNode {
 		var code int
 		if err := n.Decode(&code); err != nil {
-			return typeError(n, "statut HTTP invalide « %s »", n.Value)
+			return typeError(n, "invalid HTTP status \"%s\"", n.Value)
 		}
 		*s = StatusList{code}
 		return nil
 	}
 	var codes []int
 	if err := n.Decode(&codes); err != nil {
-		return typeError(n, "status doit être un entier ou une liste d'entiers")
+		return typeError(n, "status must be an integer or a list of integers")
 	}
 	*s = codes
 	return nil
@@ -192,7 +192,7 @@ func (s *ServiceList) UnmarshalYAML(n *yaml.Node) error {
 	}
 	var names []string
 	if n.Kind != yaml.SequenceNode || n.Decode(&names) != nil {
-		return typeError(n, "services doit valoir « all » ou une liste de services")
+		return typeError(n, "services must be \"all\" or a list of services")
 	}
 	*s = ServiceList{Names: names}
 	return nil

@@ -18,7 +18,7 @@ type Issue struct {
 	Msg  string
 }
 
-// Format rend l'issue sous la forme « fichier:ligne: champ : message ».
+// Format rend l'issue sous la forme « fichier:ligne: champ: message ».
 func (i Issue) Format(file string) string {
 	loc := file
 	if i.Line > 0 {
@@ -27,7 +27,7 @@ func (i Issue) Format(file string) string {
 	if i.Path == "" {
 		return loc + ": " + i.Msg
 	}
-	return fmt.Sprintf("%s: %s : %s", loc, i.Path, i.Msg)
+	return fmt.Sprintf("%s: %s: %s", loc, i.Path, i.Msg)
 }
 
 // ValidationError regroupe toutes les erreurs trouvées dans tack.yml.
@@ -38,7 +38,7 @@ type ValidationError struct {
 
 func (e *ValidationError) Error() string {
 	lines := make([]string, 0, len(e.Issues)+1)
-	lines = append(lines, fmt.Sprintf("%s : configuration invalide", e.File))
+	lines = append(lines, fmt.Sprintf("%s: invalid configuration", e.File))
 	for _, issue := range e.Issues {
 		lines = append(lines, "  "+issue.Format(e.File))
 	}
@@ -138,15 +138,15 @@ func yamlIssue(msg string) Issue {
 	}
 	switch m := unknownKeyRe.FindStringSubmatch(msg); {
 	case m != nil:
-		issue.Msg = fmt.Sprintf("clé inconnue « %s »", m[1])
+		issue.Msg = fmt.Sprintf("unknown key \"%s\"", m[1])
 	case wrongTypeRe.MatchString(msg):
 		w := wrongTypeRe.FindStringSubmatch(msg)
-		issue.Msg = fmt.Sprintf("%s attendu", goTypeName(w[3]))
+		issue.Msg = fmt.Sprintf("expected %s", goTypeName(w[3]))
 		if w[2] != "" {
-			issue.Msg = fmt.Sprintf("valeur « %s » invalide : %s", w[2], issue.Msg)
+			issue.Msg = fmt.Sprintf("invalid value \"%s\": %s", w[2], issue.Msg)
 		}
 	case alreadySetRe.MatchString(msg):
-		issue.Msg = fmt.Sprintf("clé « %s » définie deux fois", alreadySetRe.FindStringSubmatch(msg)[1])
+		issue.Msg = fmt.Sprintf("key \"%s\" is set twice", alreadySetRe.FindStringSubmatch(msg)[1])
 	default:
 		issue.Msg = strings.TrimPrefix(msg, "yaml: ")
 	}
@@ -156,15 +156,15 @@ func yamlIssue(msg string) Issue {
 func goTypeName(t string) string {
 	switch {
 	case strings.HasPrefix(t, "[]"):
-		return "une liste"
+		return "a list"
 	case strings.HasPrefix(t, "map["), strings.HasPrefix(t, "config."):
-		return "un dictionnaire (clé: valeur)"
+		return "a mapping (key: value)"
 	case strings.HasPrefix(t, "int"):
-		return "un entier"
+		return "an integer"
 	case t == "bool":
-		return "true ou false"
+		return "true or false"
 	case t == "string":
-		return "un texte"
+		return "a string"
 	default:
 		return t
 	}
