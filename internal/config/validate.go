@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gettack/tack/internal/gitx"
+	"github.com/gettack/tack/internal/paths"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -131,7 +132,7 @@ func (v *validator) readEnvFile(path string) (string, map[string]string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if ignored, ok := gitx.IsIgnored(ctx, v.dir, path); ok && !ignored {
-			v.warnf(p, "%s is in the project and not ignored by Git: add %s to .gitignore, or move it to /etc/tack", path, rel)
+			v.warnf(p, "%s is in the project and not ignored by Git: add %s to .gitignore, or move it to %s", path, filepath.ToSlash(rel), paths.SecretsDir())
 		}
 	}
 	return path, env

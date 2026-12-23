@@ -3,10 +3,11 @@ package tui
 import (
 	"os"
 	"os/exec"
-	"syscall"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/gettack/tack/internal/process"
 )
 
 // run est une commande tack lancée depuis l'interface. Elle a sa propre
@@ -24,19 +25,14 @@ type run struct {
 
 // launch démarre « exe args... » dans dir.
 func launch(exe, project, dir string, args ...string) (*run, error) {
-	output, err := os.CreateTemp("", "tack-*.log")
+	output, err := createOutput()
 	if err != nil {
-		return nil, err
-	}
-	// Le fichier reste accessible par son descripteur, et disparaît avec lui.
-	if err := os.Remove(output.Name()); err != nil {
-		output.Close()
 		return nil, err
 	}
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	process.Detach(cmd)
 	if err := cmd.Start(); err != nil {
 		output.Close()
 		return nil, err
@@ -65,5 +61,5 @@ func (r *run) console() string {
 // interrupt demande l'arrêt, comme Ctrl+C dans un terminal.
 func (r *run) interrupt() error {
 	r.interrupted = true
-	return r.cmd.Process.Signal(syscall.SIGINT)
+	return process.Interrupt(r.cmd.Process)
 }

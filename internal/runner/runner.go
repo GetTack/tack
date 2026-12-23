@@ -1,5 +1,6 @@
-// Package runner exécute les scripts des étapes avec /bin/sh, chacun dans
-// son propre groupe de processus pour pouvoir arrêter tous ses descendants.
+// Package runner exécute les scripts des étapes, avec /bin/sh ou PowerShell sur
+// Windows, chacun dans son propre groupe de processus pour pouvoir arrêter tous
+// ses descendants.
 package runner
 
 import (
@@ -8,11 +9,11 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
-	"syscall"
 	"time"
 )
 
-// DefaultGrace est le délai entre SIGTERM et SIGKILL lors d'un arrêt.
+// DefaultGrace est le délai entre SIGTERM et SIGKILL lors d'un arrêt. Windows
+// arrête sans délai.
 const DefaultGrace = 10 * time.Second
 
 // ioWaitDelay borne l'attente de la fermeture de stdout/stderr une fois le
@@ -22,7 +23,7 @@ const ioWaitDelay = 5 * time.Second
 
 // Command est un script à exécuter.
 type Command struct {
-	// Script est lancé par /bin/sh -c, précédé de « set -e ».
+	// Script s'arrête à la première commande qui échoue.
 	Script string
 	Dir    string
 	// Env est l'environnement complet du shell (CLE=valeur).
@@ -46,19 +47,24 @@ func (e *ExitError) Error() string {
 }
 
 // Run exécute c et attend sa fin. Si ctx se termine avant, tout le groupe de
-// processus reçoit SIGTERM, puis SIGKILL après le délai de grâce, et Run
-// renvoie context.Cause(ctx). L'entrée standard est /dev/null.
+// processus est arrêté, et Run renvoie context.Cause(ctx). L'entrée standard
+// est vide.
 func Run(ctx context.Context, c Command) error {
-	cmd := exec.Command("/bin/sh", "-c", "set -e\n"+c.Script)
+	cmd, cleanup, err := newShell(c.Script)
+	if err != nil {
+		return fmt.Errorf("preparing the script: %w", err)
+	}
+	defer cleanup()
 	cmd.Dir = c.Dir
 	cmd.Env = c.Env
 	cmd.Stdout = c.Stdout
 	cmd.Stderr = c.Stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = ioWaitDelay
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("starting /bin/sh: %w", err)
+	group, err := startGroup(cmd)
+	if err != nil {
+		return fmt.Errorf("starting %s: %w", cmd.Path, err)
 	}
+	defer group.close()
 	var waitErr error
 	done := make(chan struct{})
 	go func() {
@@ -75,7 +81,7 @@ func Run(ctx context.Context, c Command) error {
 	if grace == 0 {
 		grace = DefaultGrace
 	}
-	terminateGroup(cmd.Process.Pid, grace)
+	group.terminate(grace)
 	// Le code de sortie d'un processus arrêté n'a pas de sens : seule la
 	// cause de l'arrêt compte.
 	<-done
@@ -94,23 +100,4 @@ func exitError(err error) error {
 	default:
 		return err
 	}
-}
-
-// terminateGroup envoie SIGTERM au groupe pgid, attend que tous ses membres
-// aient disparu ou que grace soit écoulé, puis envoie SIGKILL aux restants.
-func terminateGroup(pgid int, grace time.Duration) {
-	_ = syscall.Kill(-pgid, syscall.SIGTERM)
-	deadline := time.Now().Add(grace)
-	for time.Now().Before(deadline) {
-		if !groupAlive(pgid) {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	_ = syscall.Kill(-pgid, syscall.SIGKILL)
-}
-
-func groupAlive(pgid int) bool {
-	err := syscall.Kill(-pgid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
 }

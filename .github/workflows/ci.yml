@@ -11,8 +11,9 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest, windows-latest]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -36,9 +37,17 @@ jobs:
           version: v2.15
       - run: test -z "$(gofmt -l .)"
       - run: shellcheck -s sh install.sh
+      - name: install.ps1 et step.ps1 sont valides
+        shell: pwsh
+        run: |
+          foreach ($file in 'install.ps1', 'internal/runner/step.ps1') {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors)
+            if ($errors) { $errors; exit 1 }
+          }
       # La dernière ligne lance l'installation : sans elle, le script ne fait
       # que définir ses fonctions.
       - name: install.sh se termine sans terminal
         run: |
           sed '$d' install.sh > "$RUNNER_TEMP/fonctions.sh"
-          setsid -w sh -c '. "$RUNNER_TEMP/fonctions.sh"; SUDO=sudo; offer_group'
+          setsid -w sh -c '. "$RUNNER_TEMP/fonctions.sh"; OS=linux; SUDO=sudo; offer_group'

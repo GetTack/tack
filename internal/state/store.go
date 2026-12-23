@@ -11,13 +11,12 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/gettack/tack/internal/paths"
 )
 
-// DefaultRoot est la racine de l'historique ; RootEnv la remplace.
-const (
-	DefaultRoot = "/var/lib/tack"
-	RootEnv     = "TACK_STATE_DIR"
-)
+// RootEnv remplace la racine de l'historique.
+const RootEnv = "TACK_STATE_DIR"
 
 // Les fichiers sont partagés par les membres du groupe tack : un membre doit
 // pouvoir reprendre le verrou ou marquer orphelin le déploiement d'un autre.
@@ -26,12 +25,12 @@ const (
 	filePerm = 0o660
 )
 
-// Root renvoie la racine de l'historique : $TACK_STATE_DIR ou /var/lib/tack.
+// Root renvoie la racine de l'historique : $TACK_STATE_DIR ou celle du système.
 func Root() string {
 	if root := os.Getenv(RootEnv); root != "" {
 		return root
 	}
-	return DefaultRoot
+	return paths.StateRoot()
 }
 
 // Store est l'historique d'un projet : <root>/<projet>/{deployments,logs,lock}.
@@ -77,10 +76,15 @@ func (s *Store) LogPath(id string) string { return filepath.Join(s.dir, "logs", 
 // DoorSocket renvoie le chemin de la socket de contrôle de la porte.
 func (s *Store) DoorSocket() string { return filepath.Join(s.dir, "door.sock") }
 
-// Init crée les dossiers du projet. La racine doit exister : c'est
+// Init crée les dossiers du projet. Une racine partagée doit exister : c'est
 // l'installation qui la crée, avec le groupe tack.
 func (s *Store) Init() error {
 	root := filepath.Dir(s.dir)
+	if paths.PerAccount && root == paths.StateRoot() {
+		if err := os.MkdirAll(root, 0o700); err != nil {
+			return err
+		}
+	}
 	if _, err := os.Stat(root); err != nil {
 		return fmt.Errorf("%s not found (%v): install tack with install.sh, or set %s", root, err, RootEnv)
 	}
@@ -97,7 +101,7 @@ func mkdirShared(dir string) error {
 	if errors.Is(err, fs.ErrExist) {
 		return nil
 	}
-	if errors.Is(err, fs.ErrPermission) {
+	if errors.Is(err, fs.ErrPermission) && !paths.PerAccount {
 		return fmt.Errorf("not allowed to create %s: add this account to the tack group (sudo usermod -aG tack $USER), then log in again", dir)
 	}
 	if err != nil {
@@ -144,15 +148,7 @@ func writeAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		return err
-	}
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
+	return replaceFile(tmp.Name(), path, dir)
 }
 
 // Load lit l'enregistrement id.
@@ -249,7 +245,7 @@ func (s *Store) CreateLog(id string) (*os.File, error) {
 // Delete supprime l'enregistrement id et son log.
 func (s *Store) Delete(id string) error {
 	for _, path := range []string{s.recordPath(id), s.LogPath(id)} {
-		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := removeFile(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}

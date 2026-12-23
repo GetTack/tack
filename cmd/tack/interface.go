@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/gettack/tack/internal/config"
+	"github.com/gettack/tack/internal/process"
 	"github.com/gettack/tack/internal/state"
 	"github.com/gettack/tack/internal/tui"
 	"github.com/gettack/tack/internal/update"
@@ -27,7 +28,7 @@ func openInterface(allowRoot bool, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	root := os.Geteuid() == 0
+	root := process.Superuser()
 	wantsUpdate, err := tui.Run(tui.Options{
 		Root: state.Root(), ConfigPath: configPath, Executable: exe, Version: version, AllowRoot: allowRoot || root, WarnRoot: root && !allowRoot,
 		Identity: state.CurrentAccount() + "@" + host, Latest: latestVersion(),

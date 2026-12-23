@@ -10,10 +10,10 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
+	"github.com/gettack/tack/internal/paths"
 	"github.com/gettack/tack/internal/state"
 )
 
@@ -26,24 +26,6 @@ func newStore(t *testing.T) *state.Store {
 		t.Fatal(err)
 	}
 	return s
-}
-
-// setUmask applique mask le temps du test : les droits attendus ne doivent
-// pas dépendre du umask de l'utilisateur.
-func setUmask(t *testing.T, mask int) {
-	old := syscall.Umask(mask)
-	t.Cleanup(func() { syscall.Umask(old) })
-}
-
-func assertPerm(t *testing.T, path string, want fs.FileMode) {
-	t.Helper()
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := info.Mode().Perm(); got != want {
-		t.Errorf("droits de %s = %#o, attendu %#o", path, got, want)
-	}
 }
 
 func save(t *testing.T, s *state.Store, records ...*state.Record) {
@@ -117,11 +99,11 @@ func TestRootHonorsTackStateDir(t *testing.T) {
 	}
 }
 
-func TestRootDefaultsToVarLibTack(t *testing.T) {
+func TestRootDefaultsToTheSystemPlace(t *testing.T) {
 	t.Setenv("TACK_STATE_DIR", "")
 	os.Unsetenv("TACK_STATE_DIR")
-	if got := state.Root(); got != "/var/lib/tack" {
-		t.Errorf("Root() = %q, attendu /var/lib/tack", got)
+	if got := state.Root(); got != paths.StateRoot() {
+		t.Errorf("Root() = %q, attendu %q", got, paths.StateRoot())
 	}
 }
 

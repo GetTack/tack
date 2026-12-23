@@ -28,8 +28,6 @@ const (
 const (
 	dialTimeout    = 5 * time.Second
 	controlTimeout = 5 * time.Second
-	// socketPerm réserve la commande de la porte au groupe tack.
-	socketPerm = 0o660
 )
 
 // Config décrit une porte.
@@ -88,7 +86,7 @@ func (d *Door) open() error {
 		return fmt.Errorf("control socket: %w", err)
 	}
 	d.control = l
-	return os.Chmod(d.cfg.Socket, socketPerm)
+	return restrictSocket(d.cfg.Socket)
 }
 
 // removeStaleSocket retire le socket laissé par une porte disparue. Il

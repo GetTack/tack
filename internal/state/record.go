@@ -3,9 +3,9 @@
 package state
 
 import (
-	"errors"
-	"syscall"
 	"time"
+
+	"github.com/gettack/tack/internal/process"
 )
 
 // États d'un déploiement.
@@ -120,16 +120,7 @@ type StepResult struct {
 }
 
 // Running indique un déploiement en cours, dont le processus existe encore.
-func (r *Record) Running() bool { return !IsFinal(r.Status) && processAlive(r.PID) }
-
-// processAlive indique si pid existe (EPERM : il existe, sous un autre compte).
-func processAlive(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-	err := syscall.Kill(pid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
-}
+func (r *Record) Running() bool { return !IsFinal(r.Status) && process.Alive(r.PID) }
 
 // Duration renvoie la durée du déploiement, ou zéro s'il n'est pas fini.
 func (r *Record) Duration() time.Duration {

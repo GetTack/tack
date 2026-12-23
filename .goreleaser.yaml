@@ -8,7 +8,7 @@ builds:
     binary: tack
     env:
       - CGO_ENABLED=0
-    goos: [linux]
+    goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     flags: [-trimpath]
     ldflags:
@@ -35,6 +35,7 @@ signs:
 release:
   extra_files:
     - glob: ./install.sh
+    - glob: ./install.ps1
 
 changelog:
   use: github

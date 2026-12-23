@@ -23,8 +23,9 @@ func ReadEnvFile(path string) (map[string]string, error) {
 		return nil, fmt.Errorf("cannot read %s: %v", path, err)
 	case !info.Mode().IsRegular():
 		return nil, fmt.Errorf("%s is not a regular file", path)
-	case info.Mode().Perm()&0o004 != 0:
-		return nil, fmt.Errorf("%s is readable by everyone: chmod 640 %s", path, path)
+	}
+	if err := checkPrivate(path, info); err != nil {
+		return nil, err
 	}
 	f, err := os.Open(path)
 	if err != nil {

@@ -25,18 +25,19 @@ As root, tack warns and waits 5 seconds before deploying, long enough to cancel;
 
 ### Secrets
 
-- Secrets go into `env_file`, outside the repository, with mode `0600` or `0640` (`root:tack`). tack refuses an `env_file` readable by everyone. It warns if the file is in the repository without being ignored by Git.
+- Secrets go into `env_file`, outside the repository, with mode `0600` or `0640` (`root:tack`). tack refuses an `env_file` readable by everyone (on Windows: by `Everyone`, `Authenticated Users` or `Users`). It warns if the file is in the repository without being ignored by Git.
+- On Windows, each step is written to a temporary file of the account while it runs. A secret read with `$env:NAME` is not in it.
 - In `tack.yml`, refer to them with `${VARIABLE}`. tack warns when a notification URL or token is hard-coded.
 - Any value of `env_file` of at least 6 characters is replaced with `***` in the console, the logs, the history and the notifications. **This is a last line of defence**: an encoded (base64, URL-encoded), split or transformed value is not recognised. Do not print secrets in your steps.
 - Network errors of checks and notifications never quote the URL called, which often contains a token.
 
 ### Lock and history
 
-The lock (`flock`) prevents two simultaneous deployments of the same project. The history, in `/var/lib/tack` (`root:tack 2770`), can be read and changed by every member of the `tack` group: only give this group to accounts that deploy.
+A system lock prevents two simultaneous deployments of the same project. On Linux, the history, in `/var/lib/tack` (`root:tack 2770`), can be read and changed by every member of the `tack` group: only give this group to accounts that deploy. On macOS and Windows, it is in the home directory of the account that deploys, closed to the others.
 
 ### Who deployed
 
-`tack status` and `tack history` show `@account`: the Linux account, established by the system. `USER=other tack deploy` changes nothing. If a record was rewritten by another account, tack shows `⚠ file written by @account`. The limits:
+`tack status` and `tack history` show `@account`: the account, established by the system. `USER=other tack deploy` changes nothing. If a record was rewritten by another account, tack shows `⚠ file written by @account` (not on Windows, where the history belongs to a single account). The limits:
 
 - The `(ci)` mention comes from the `$CI` variable: it is declared, not proven. The account shown next to it remains reliable.
 - Several people sharing one account, `deployer` for example, cannot be told apart. Give CI its own account.
@@ -72,4 +73,4 @@ The signature does not protect against replay. To protect yourself, refuse a `de
 
 `tack update` refuses any version not signed by the publishing key, which is built into the binary. It also checks that the received binary announces the requested version: an old signed version cannot pass for a new one. Redirects outside HTTPS are refused. The interface queries `github.com` each time it opens, without sending anything about the server or its projects; `TACK_NO_UPDATE_CHECK=1` disables this lookup.
 
-`curl -fsSL https://tack.naosis.me/install.sh | sh` trusts `tack.naosis.me` and GitHub. The script checks the SHA-256 sum of the binaries and, if `minisign` is installed, the signature of `SHA256SUMS`. To trust neither of them, read the script and check its signature before running it, or install by hand: see the [README](README.md#manual-installation).
+`curl -fsSL https://tack.naosis.me/install.sh | sh` and `irm https://tack.naosis.me/install.ps1 | iex` trust `tack.naosis.me` and GitHub. The scripts check the SHA-256 sum of the binaries and, if `minisign` is installed, the signature of `SHA256SUMS`. To trust neither of them, read the script and check its signature before running it, or install by hand: see the [README](README.md#manual-installation).

@@ -34,7 +34,11 @@ tack stays smaller: it runs **on** the server, on demand (by hand, or over SSH f
 
 ## Installation
 
-Linux amd64 or arm64, with `curl`, `tar`, `sha256sum` and `git`. Run the command as root or with an account that has `sudo`:
+tack runs on Linux, macOS and Windows, amd64 or arm64. It needs `git`.
+
+### Linux and macOS
+
+Run the command as root or with an account that has `sudo`:
 
 ```sh
 curl -fsSL https://tack.naosis.me/install.sh | sh
@@ -42,26 +46,51 @@ curl -fsSL https://tack.naosis.me/install.sh | sh
 curl -fsSL https://tack.naosis.me/install.sh | sh -s -- --version 0.1.0
 ```
 
-The script installs `/usr/local/bin/tack` and creates the `tack` system group, `/etc/tack` (`root:tack 0750`, for secrets) and `/var/lib/tack` (`root:tack 2770`, for the history). It then offers to add your account to the `tack` group.
+The script installs `/usr/local/bin/tack`. On Linux, it also creates the `tack` system group, `/etc/tack` (`root:tack 0750`, for secrets) and `/var/lib/tack` (`root:tack 2770`, for the history), then offers to add your account to the `tack` group.
 
-It checks the SHA-256 sum of the archive. If `minisign` is installed, it also checks the signature of `SHA256SUMS`. It never installs Docker and never touches SSH, the firewall or services.
+### Windows
+
+Windows 10 version 1803 or later. In PowerShell, without administrator rights:
+
+```powershell
+irm https://tack.naosis.me/install.ps1 | iex
+# pinned version:
+& ([scriptblock]::Create((irm https://tack.naosis.me/install.ps1))) -Version 0.5.0
+```
+
+The script installs `%LOCALAPPDATA%\Programs\tack\tack.exe` and adds that directory to the `PATH` of your account.
+
+Both scripts check the SHA-256 sum of the archive. If `minisign` is installed, they also check the signature of `SHA256SUMS`. They never install Docker and never touch SSH, the firewall or services.
+
+### What changes between systems
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Commands of `tack.yml` | `/bin/sh` | `/bin/sh` | Windows PowerShell 5.1 |
+| History | `/var/lib/tack` | `~/.tack/state` | `%LOCALAPPDATA%\tack\state` |
+| Suggested place for secrets | `/etc/tack` | `~/.tack` | `%LOCALAPPDATA%\tack` |
+| Who shares the history | the `tack` group | your account only | your account only |
+| Stopping a step | `SIGTERM`, then `SIGKILL` after 10 s | same as Linux | immediate |
+| Closing the terminal | the deployment goes on | the deployment goes on | the deployment is interrupted, unless it was started from the interface |
+
+On Windows, `run`, `start`, `stop` and `switch` are PowerShell. As with `sh`, a step stops at its first failure, including when a program returns a non-zero code. To accept a failure, write `try { program } catch { }`. `${TACK_TAG}` and the other `TACK_*` variables read the same way as in `sh`; for the rest of the environment, write `$env:NAME`. A script file that you call follows its own rules: end it with `exit 1` when it fails.
 
 ### Updating
 
 ```sh
-sudo tack update          # installs the latest version
+sudo tack update          # installs the latest version (Windows: without sudo)
 tack update --check       # only says whether there is one
 ```
 
-`tack update` downloads the version from GitHub Releases and always checks its signature, without needing `minisign`. If anything looks wrong, the old version stays in place. A `tack door` that is already running keeps the old version until it restarts. Running `install.sh` again also updates tack; it is the only way from 0.1.0.
+`tack update` downloads the version from GitHub Releases and always checks its signature, without needing `minisign`. If anything looks wrong, the old version stays in place. A `tack door` that is already running keeps the old version until it restarts. Running the installation script again also updates tack; it is the only way from 0.1.0.
 
 The interface asks GitHub, each time it opens, whether there is a newer version. `TACK_NO_UPDATE_CHECK=1` prevents that.
 
-`curl | sh` means trusting `tack.naosis.me`.
+`curl | sh` and `irm | iex` mean trusting `tack.naosis.me`.
 
 ### Manual installation
 
-If you would rather not trust the download server:
+If you would rather not trust the download server, on Linux:
 
 ```sh
 # 1. Read the script and check its signature
@@ -85,7 +114,9 @@ sudo install -d -m 2770 -o root -g tack /var/lib/tack
 sudo usermod -aG tack "$USER"
 ```
 
-To uninstall: `sudo tack uninstall`. With `--purge`, the command also deletes `/etc/tack` and `/var/lib/tack`, after confirmation.
+On macOS, take `tack_darwin_arm64.tar.gz` (or `amd64`), check it with `shasum -a 256` and stop after installing the binary. On Windows, check `install.ps1` with `install.ps1.minisig`, or take `tack_windows_amd64.tar.gz` (or `arm64`) and put `tack.exe` in a directory of your `PATH`.
+
+To uninstall: `sudo tack uninstall` (Windows: without `sudo`). With `--purge`, the command also deletes secrets, history and logs, after confirmation.
 
 ## Quick start with Docker Compose
 
@@ -148,7 +179,7 @@ git:
 
 steps:
   - name: build
-    run: docker compose build     # run by /bin/sh, preceded by set -e
+    run: docker compose build     # run by /bin/sh with set -e (Windows: PowerShell)
     timeout: 10m                  # run + check (default 10m)
 
   - name: migrate
@@ -231,7 +262,7 @@ Each step receives the process environment, then `env_file`, then the built-in v
 | `TACK_PREVIOUS_TAG` | replaced version |
 | `TACK_BRANCH` | current branch |
 | `TACK_KIND` | `deploy`, `rollback` or `down` |
-| `TACK_TRIGGERED_BY` | Linux account that started tack, established by the system (`$USER` is ignored) |
+| `TACK_TRIGGERED_BY` | account that started tack, established by the system (`$USER` is ignored) |
 
 tack does not interpolate `run`: the shell expands `$VAR`. tack only interpolates `${VAR}` in non-shell fields, meaning the parameters of `check` (except `command`) and the fields of `notify`. There, `$$` gives a literal `$`, and an unknown variable is a validation error.
 
@@ -294,7 +325,7 @@ release:
 | `tack status` | live version, last deployment, deployment in progress |
 | `tack history [-n N]` | lists the deployments |
 | `tack logs [id]` | log of a deployment (the latest by default) |
-| `tack door` | runs the door of `release.door` (to be handled by systemd) |
+| `tack door` | runs the door of `release.door` (to be run as a service) |
 | `tack notify test` | sends a test message to each channel |
 | `tack version`, `tack uninstall [--purge]` | |
 | `tack update [--check]` | installs the latest published version, after checking its signature |
@@ -349,14 +380,15 @@ The address shown is that of the door, or the ports published by Docker (`compos
 - On the first `Ctrl-C` or `SIGTERM`, or when `timeout` is exceeded, the current step receives SIGTERM, then SIGKILL 10 s later. What follows is a rollback if the activation had started, `ABORTED` otherwise.
 - During a rollback, a first signal only warns; a second one forces it to stop (`ROLLBACK_FAILED`).
 - `SIGHUP` is ignored: a dropped SSH connection does not leave a deployment half done.
+- On Windows, `Ctrl-C` works the same way, but the step is stopped at once.
 
 **The rollback undoes nothing in the database.** A migration must never break the previous version: add columns before using them, remove them one deployment later. The rollback also runs with the files of the **current** commit (`compose.yml` included).
 
 ## History, logs and secrets
 
 ```
-/var/lib/tack/<name>/           ($TACK_STATE_DIR to change the root)
-  lock                          lock (flock)
+/var/lib/tack/<name>/           (Linux; $TACK_STATE_DIR to change the root)
+  lock                          lock
   deployments/<id>.json         one record per deployment, written atomically
   logs/<id>.log                 timestamped log: command output, check attempts
 ```
@@ -441,7 +473,7 @@ make test    # go test -race ./...
 make lint    # go vet + golangci-lint
 ```
 
-Go 1.26 or later. The direct dependencies are `go.yaml.in/yaml/v3`, `charm.land/bubbletea/v2` and `github.com/charmbracelet/x/ansi` (interface), and `golang.org/x/crypto` (update signatures). The end-to-end tests of the engine (`internal/engine`) run real scripts in real Git repositories, with a fake `docker` placed in the `PATH`. The decisions made during the implementation are in [docs/decisions.md](docs/decisions.md).
+Go 1.26 or later. The direct dependencies are `go.yaml.in/yaml/v3`, `charm.land/bubbletea/v2`, `github.com/charmbracelet/x/ansi` and `github.com/charmbracelet/x/term` (interface), `golang.org/x/crypto` (update signatures) and `golang.org/x/sys` (Windows). The end-to-end tests of the engine (`internal/engine`) run real scripts in real Git repositories, with a fake `docker` placed in the `PATH`. The decisions made during the implementation are in [docs/decisions.md](docs/decisions.md).
 
 ## License
 

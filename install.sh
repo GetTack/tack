@@ -8,14 +8,14 @@
 #   - downloads the release archive from GitHub Releases, with SHA256SUMS and
 #     its minisign signature, into a temporary directory;
 #   - checks the SHA-256 sum, and the signature if minisign is installed;
-#   - installs /usr/local/bin/tack (root:root 0755);
-#   - creates the tack system group, /etc/tack (root:tack 0750) and
-#     /var/lib/tack (root:tack 2770);
-#   - offers to add your account to the tack group.
+#   - installs /usr/local/bin/tack (owned by root, 0755);
+#   - on Linux, creates the tack system group, /etc/tack (root:tack 0750) and
+#     /var/lib/tack (root:tack 2770), then offers to add your account to the
+#     tack group. On macOS, tack keeps everything in ~/.tack instead.
 # It never installs Docker, never touches the docker group, SSH, the firewall
 # or services, and writes nowhere else.
 #
-# Run the script again to update tack.
+# Run the script again to update tack. On Windows, use install.ps1.
 set -eu
 
 REPO="gettack/tack"
@@ -49,7 +49,11 @@ parse_args() {
 }
 
 detect_platform() {
-	[ "$(uname -s)" = "Linux" ] || die "tack only runs on Linux (this system: $(uname -s))"
+	case "$(uname -s)" in
+	Linux) OS="linux" ;;
+	Darwin) OS="darwin" ;;
+	*) die "unsupported system $(uname -s): see https://github.com/$REPO#installation" ;;
+	esac
 	case "$(uname -m)" in
 	x86_64 | amd64) ARCH="amd64" ;;
 	aarch64 | arm64) ARCH="arm64" ;;
@@ -71,17 +75,19 @@ check_dependencies() {
 	# After "su root" on Debian, PATH stays the one of the user, without the
 	# directory of groupadd and usermod.
 	PATH="$PATH:/usr/sbin:/sbin"
-	for cmd in curl tar sha256sum git install; do
+	for cmd in curl tar git install; do
 		command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 	done
-	command -v groupadd >/dev/null 2>&1 || die "groupadd not found: create the tack system group by hand"
+	if [ "$OS" = "linux" ]; then
+		command -v groupadd >/dev/null 2>&1 || die "groupadd not found: create the tack system group by hand"
+	fi
 	if ! command -v docker >/dev/null 2>&1; then
 		warn "docker is missing: the compose/* shortcuts will not work. tack does not install it."
 	fi
 }
 
 download() {
-	archive="tack_linux_${ARCH}.tar.gz"
+	archive="tack_${OS}_${ARCH}.tar.gz"
 	if [ -n "$VERSION" ]; then
 		base="https://github.com/$REPO/releases/download/v$VERSION"
 	else
@@ -94,9 +100,18 @@ download() {
 	done
 }
 
+# macOS has shasum instead of sha256sum.
+check_sum() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum -c -
+	else
+		shasum -a 256 -c -
+	fi
+}
+
 verify() {
 	line=$(grep "  $archive\$" "$TMP/SHA256SUMS") || die "$archive is not in SHA256SUMS"
-	(cd "$TMP" && printf '%s\n' "$line" | sha256sum -c - >/dev/null) ||
+	(cd "$TMP" && printf '%s\n' "$line" | check_sum >/dev/null) ||
 		die "wrong SHA-256 checksum for $archive: installation cancelled"
 	say "✓ SHA-256 checksum verified"
 	if command -v minisign >/dev/null 2>&1; then
@@ -104,23 +119,30 @@ verify() {
 			die "invalid signature for SHA256SUMS: installation cancelled"
 		say "✓ minisign signature verified"
 	else
-		warn "minisign is missing: the signature of SHA256SUMS is not checked (apt install minisign)"
+		warn "minisign is missing: the signature of SHA256SUMS is not checked"
 	fi
 }
 
 install_files() {
 	tar -xzf "$TMP/$archive" -C "$TMP" tack
-	$SUDO install -m 0755 -o root -g root "$TMP/tack" "$BIN"
+	[ -d "${BIN%/*}" ] || $SUDO install -d -m 0755 "${BIN%/*}"
+	# Group 0 is root on Linux and wheel on macOS.
+	$SUDO install -m 0755 -o 0 -g 0 "$TMP/tack" "$BIN"
+	[ "$OS" = "darwin" ] || create_shared_dirs
+	say "✓ $($BIN version) installed in $BIN"
+}
+
+create_shared_dirs() {
 	if ! getent group tack >/dev/null 2>&1; then
 		$SUDO groupadd --system tack
 		say "✓ tack system group created"
 	fi
 	$SUDO install -d -m 0750 -o root -g tack /etc/tack
 	$SUDO install -d -m 2770 -o root -g tack /var/lib/tack
-	say "✓ $($BIN version) installed in $BIN"
 }
 
 offer_group() {
+	[ "$OS" = "linux" ] || return 0
 	user="${SUDO_USER:-$(id -un)}"
 	[ "$user" != "root" ] || return 0
 	if id -nG "$user" | tr ' ' '\n' | grep -qx tack; then
@@ -145,10 +167,14 @@ offer_group() {
 summary() {
 	say ""
 	say "Next steps:"
-	say "  1. project secrets: sudo install -m 0640 -o root -g tack /dev/null /etc/tack/<project>.env"
+	if [ "$OS" = "linux" ]; then
+		say "  1. project secrets: sudo install -m 0640 -o root -g tack /dev/null /etc/tack/<project>.env"
+	else
+		say "  1. project secrets: mkdir -p ~/.tack && install -m 0600 /dev/null ~/.tack/<project>.env"
+	fi
 	say "  2. in the project repository: tack init, then tack validate and tack plan"
 	say "  3. deploy: tack deploy"
-	say "Uninstall: sudo tack uninstall (--purge also deletes /etc/tack and /var/lib/tack)"
+	say "Uninstall: sudo tack uninstall (--purge also deletes secrets, history and logs)"
 }
 
 main() {

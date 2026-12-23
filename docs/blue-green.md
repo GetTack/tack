@@ -61,6 +61,37 @@ AmbientCapabilities=CAP_NET_BIND_SERVICE
 WantedBy=multi-user.target
 ```
 
+On macOS, use a launchd agent, which runs while you are logged in:
+
+```xml
+<!-- ~/Library/LaunchAgents/kalendoo-door.plist -->
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>kalendoo-door</string>
+  <key>ProgramArguments</key><array>
+    <string>/usr/local/bin/tack</string><string>door</string>
+    <string>-f</string><string>/Users/me/kalendoo/tack.yml</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict></plist>
+```
+
+```sh
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/kalendoo-door.plist
+```
+
+On Windows, use a scheduled task, which starts when you log in:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "$env:LOCALAPPDATA\Programs\tack\tack.exe" -Argument "door -f C:\kalendoo\tack.yml"
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask kalendoo-door -Action $action -Trigger $trigger -Settings $settings
+Start-ScheduledTask kalendoo-door
+```
+
 Good to know:
 
 - **The application sees `127.0.0.1` as the client address.** If it needs the real one, put your web proxy in front and use `switch` (below).
@@ -92,6 +123,19 @@ release:
 ```
 
 `tack rollback` runs `start` again with the `TACK_TAG` to restore. For it to work here, keep one directory per version (`builds/$TACK_TAG`) and copy that one.
+
+On Windows, the same idea in PowerShell:
+
+```yaml
+  start: |
+    $server = Start-Process .\kalendoo.exe -ArgumentList "--port", $TACK_PORT -WindowStyle Hidden -PassThru
+    Set-Content "$TACK_SLOT.pid" $server.Id
+  stop: |
+    if (Test-Path "$TACK_SLOT.pid") {
+      Stop-Process -Id (Get-Content "$TACK_SLOT.pid") -Force -ErrorAction SilentlyContinue
+      Remove-Item "$TACK_SLOT.pid"
+    }
+```
 
 ## With Docker Compose
 

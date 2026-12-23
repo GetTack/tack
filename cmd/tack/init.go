@@ -16,6 +16,7 @@ import (
 	"github.com/gettack/tack/internal/config"
 	"github.com/gettack/tack/internal/docker"
 	"github.com/gettack/tack/internal/engine"
+	"github.com/gettack/tack/internal/paths"
 )
 
 var composeFiles = []string{"compose.yml", "compose.yaml", "docker-compose.yml", "docker-compose.yaml"}
@@ -23,8 +24,8 @@ var composeFiles = []string{"compose.yml", "compose.yaml", "docker-compose.yml",
 const genericTemplate = `# Deployment of {{.Name}} by tack: https://github.com/gettack/tack
 version: 1
 name: {{.Name}}
-# KEY=value secrets, outside the repository, not readable by everyone (chmod 640):
-# env_file: /etc/tack/{{.Name}}.env
+# KEY=value secrets, outside the repository, {{.SecretsAdvice}}:
+# env_file: {{.SecretsFile}}
 timeout: 30m
 
 git:
@@ -40,7 +41,7 @@ steps:
     run: REPLACE_ME # e.g. docker build -t {{.Name}}:${TACK_TAG} .
 
   - name: start
-    run: REPLACE_ME # e.g. ./deploy/start.sh ${TACK_TAG}
+    run: REPLACE_ME # e.g. {{.StartExample}}
     check:
       http:
         url: http://127.0.0.1:8080/health # the address where your app responds
@@ -55,13 +56,13 @@ rollback:
   steps:
     # During a rollback, TACK_TAG is the version to restore.
     - name: start-previous
-      run: REPLACE_ME # e.g. ./deploy/start.sh ${TACK_TAG}
+      run: REPLACE_ME # e.g. {{.StartExample}}
 
 # What tack down runs to stop everything.
 down:
   steps:
     - name: stop
-      run: REPLACE_ME # e.g. systemctl stop {{.Name}}
+      run: REPLACE_ME # e.g. {{.StopExample}}
 
 history:
   keep: 20
@@ -70,8 +71,8 @@ history:
 const composeTemplate = `# Deployment of {{.Name}} by tack: https://github.com/gettack/tack
 version: 1
 name: {{.Name}}
-# KEY=value secrets, outside the repository, not readable by everyone (chmod 640):
-# env_file: /etc/tack/{{.Name}}.env
+# KEY=value secrets, outside the repository, {{.SecretsAdvice}}:
+# env_file: {{.SecretsFile}}
 timeout: 30m
 
 compose:
@@ -128,7 +129,10 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		return engine.ExitFailed
 	}
 	dir := filepath.Dir(path)
-	data := struct{ Name, ComposeFile, Services string }{Name: projectName(dir)}
+	name := projectName(dir)
+	data := struct{ Name, ComposeFile, Services, SecretsFile, SecretsAdvice, StartExample, StopExample string }{
+		Name: name, SecretsFile: paths.SecretsFile(name), SecretsAdvice: secretsAdvice, StartExample: startExample, StopExample: stopExample,
+	}
 	tmpl := genericTemplate
 	for _, name := range composeFiles {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {

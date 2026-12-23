@@ -97,10 +97,10 @@ func (s Source) Latest(ctx context.Context) (string, error) {
 	return version, nil
 }
 
-// Install remplace le binaire target par la version donnée, pour linux/arch.
+// Install remplace le binaire target par la version donnée, pour goos/arch.
 // Rien n'est modifié si la signature, la somme ou le numéro ne correspond pas.
-func (s Source) Install(ctx context.Context, version, arch, target string) error {
-	archive := "tack_linux_" + arch + ".tar.gz"
+func (s Source) Install(ctx context.Context, version, goos, arch, target string) error {
+	archive := "tack_" + goos + "_" + arch + ".tar.gz"
 	base := s.url + "/download/v" + version + "/"
 	sums, err := s.get(ctx, base+"SHA256SUMS")
 	if err != nil {
@@ -167,7 +167,7 @@ func verifySum(sums []byte, name string, data []byte) error {
 	return fmt.Errorf("%s is not in SHA256SUMS", name)
 }
 
-// extract renvoie le fichier tack de l'archive.
+// extract renvoie le binaire de l'archive.
 func extract(archive []byte) ([]byte, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
@@ -181,16 +181,16 @@ func extract(archive []byte) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if header.Name == "tack" && header.Typeflag == tar.TypeReg {
+		if header.Name == binaryName && header.Typeflag == tar.TypeReg {
 			return readAll(r)
 		}
 	}
 }
 
-// replace écrit binary à côté de target, vérifie son numéro de version, puis
-// prend sa place d'un coup. Un tack en cours garde l'ancien binaire.
+// replace écrit binary à côté de target, vérifie son numéro de version, puis le
+// met à sa place.
 func replace(ctx context.Context, target string, binary []byte, version string) error {
-	f, err := os.CreateTemp(filepath.Dir(target), ".tack-*")
+	f, err := os.CreateTemp(filepath.Dir(target), ".tack-*-"+binaryName)
 	if err != nil {
 		return err
 	}
@@ -215,5 +215,5 @@ func replace(ctx context.Context, target string, binary []byte, version string) 
 	if got := strings.TrimSpace(string(out)); got != "tack "+version {
 		return fmt.Errorf("the downloaded binary says it is \"%s\", not \"tack %s\"", got, version)
 	}
-	return os.Rename(f.Name(), target)
+	return swap(f.Name(), target)
 }

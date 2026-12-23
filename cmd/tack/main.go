@@ -13,10 +13,12 @@ import (
 	"slices"
 	"strings"
 	"syscall"
-	"unsafe"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/gettack/tack/internal/config"
+
 	"github.com/gettack/tack/internal/engine"
+	"github.com/gettack/tack/internal/process"
 )
 
 // version est fixée à la compilation : -ldflags "-X main.version=0.1.0".
@@ -48,7 +50,7 @@ Options:
   --allow-dirty        accepts modified tracked files
   --wait DURATION      waits for the lock to be released (e.g. 5m)
   --no-notify          sends no notification
-  --allow-root         runs as root without waiting; required for door
+  --allow-root         runs as root (or administrator) without waiting; required for door
   -v                   prints all command output (default in CI)
   -y, --yes            does not ask for confirmation
   -n N                 number of deployments listed (history)
@@ -221,17 +223,15 @@ func deploySignals() <-chan os.Signal {
 	signal.Ignore(syscall.SIGHUP, syscall.SIGPIPE)
 	ch := make(chan os.Signal, 4)
 	signal.Notify(ch, os.Interrupt, syscall.SIGTERM)
+	if err := process.ListenInterrupt(ch); err != nil {
+		fmt.Fprintf(os.Stderr, "⚠ this deployment cannot be interrupted from the interface: %v\n", err)
+	}
 	return ch
 }
 
 // isTerminal indique si f est un terminal. Tester ModeCharDevice ne suffit
 // pas : /dev/null en est un aussi.
-func isTerminal(f *os.File) bool {
-	var termios syscall.Termios
-	// Même appel que golang.org/x/term, sans la dépendance.
-	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), ioctlReadTermios, uintptr(unsafe.Pointer(&termios))) //nolint:gosec
-	return errno == 0
-}
+func isTerminal(f *os.File) bool { return term.IsTerminal(f.Fd()) }
 
 // confirm pose une question oui/non sur le terminal. Il renvoie false si
 // ctx se termine avant la réponse.

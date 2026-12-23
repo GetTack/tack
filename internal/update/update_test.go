@@ -1,3 +1,5 @@
+//go:build unix
+
 package update
 
 import (
@@ -96,7 +98,7 @@ func TestInstallReplacesTheBinary(t *testing.T) {
 	if err := os.WriteFile(target, []byte("ancien"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.source.Install(context.Background(), latest, "amd64", target); err != nil {
+	if err := r.source.Install(context.Background(), latest, "linux", "amd64", target); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(target)
@@ -136,7 +138,7 @@ func TestInstallRefusesWhatIsNotTheSignedVersion(t *testing.T) {
 			if err := os.WriteFile(target, []byte("ancien"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			err := r.source.Install(context.Background(), "0.2.0", "amd64", target)
+			err := r.source.Install(context.Background(), "0.2.0", "linux", "amd64", target)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("erreur : %v", err)
 			}
@@ -164,13 +166,18 @@ func TestNewer(t *testing.T) {
 	}
 }
 
-func TestInstallScriptUsesTheSameKey(t *testing.T) {
-	script, err := os.ReadFile("../../install.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(script), `MINISIGN_PUBKEY="`+publicKey+`"`) {
-		t.Error("install.sh et tack update n'ont pas la même clé publique")
+func TestInstallScriptsUseTheSameKey(t *testing.T) {
+	for file, want := range map[string]string{
+		"install.sh":  `MINISIGN_PUBKEY="` + publicKey + `"`,
+		"install.ps1": `$publicKey = '` + publicKey + `'`,
+	} {
+		script, err := os.ReadFile("../../" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(script), want) {
+			t.Errorf("%s et tack update n'ont pas la même clé publique", file)
+		}
 	}
 }
 

@@ -87,6 +87,9 @@ This document lists the points where the implementation clarifies or changes the
 ## Language
 
 59. **tack only speaks English**, since 0.4.0. Statuses, JSON fields and file formats have always been in English, so the history of older versions stays readable; the messages already stored in it remain in French.
+60. **macOS and Windows**, since 0.5.0: tack deploys on the machine where it runs, as on Linux. There, history and secrets belong to one account: those machines have no equivalent of the `tack` group worth creating, and installing on Windows needs no administrator rights.
+61. **PowerShell 5.1 on Windows**, because it is always there: `sh` would have required Git Bash. It does not stop when a program fails, so tack adds a check after each statement that runs one (`internal/runner/step.ps1`). The syntax tree is used, not the text: conditions and `try` keep their meaning, as with `set -e`.
+62. **Interrupting on Windows**: `Ctrl+C` cannot be sent to a process that has its own console. Each deployment waits for a named event carrying its process number, and the interface triggers it. Steps are stopped through a job object, at once: there is no `SIGTERM`.
 
 ## Open question
 

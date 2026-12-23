@@ -7,14 +7,15 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/gettack/tack/internal/engine"
+	"github.com/gettack/tack/internal/process"
 	"github.com/gettack/tack/internal/update"
 )
 
@@ -47,12 +48,12 @@ func cmdUpdate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "✓ tack %s is up to date\n", version)
 		return 0
 	case *checkOnly:
-		fmt.Fprintf(stdout, "tack %s → %s available: sudo tack update\n", version, latest)
+		fmt.Fprintf(stdout, "tack %s → %s available: %s\n", version, latest, updateCommand)
 		return 0
 	}
 	if err := installUpdate(ctx, src, latest); err != nil {
 		if errors.Is(err, fs.ErrPermission) {
-			err = errors.New("not allowed to replace tack: sudo tack update")
+			err = errors.New("not allowed to replace tack: " + updateCommand)
 		}
 		fmt.Fprintf(stdout, "✗ %v\n  tack %s stays in place.\n", err, version)
 		return engine.ExitFailed
@@ -63,9 +64,6 @@ func cmdUpdate(args []string, stdout, stderr io.Writer) int {
 }
 
 func installUpdate(ctx context.Context, src update.Source, latest string) error {
-	if runtime.GOOS != "linux" {
-		return fmt.Errorf("tack is only published for Linux (this system: %s)", runtime.GOOS)
-	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -74,13 +72,13 @@ func installUpdate(ctx context.Context, src update.Source, latest string) error 
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return err
 	}
-	return src.Install(ctx, latest, runtime.GOARCH, exe)
+	return src.Install(ctx, latest, runtime.GOOS, runtime.GOARCH, exe)
 }
 
 // updateFromInterface met tack à jour dans le terminal, une fois l'interface
-// fermée. sudo y demande son mot de passe comme d'habitude.
+// fermée.
 func updateFromInterface(stdout, stderr io.Writer) error {
-	if os.Geteuid() == 0 {
+	if process.Superuser() {
 		cmdUpdate(nil, stdout, stderr)
 		return nil
 	}
@@ -88,8 +86,8 @@ func updateFromInterface(stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "$ sudo %s update\n", exe)
-	cmd := exec.Command("sudo", "--", exe, "update")
+	cmd := elevated(exe, "update")
+	fmt.Fprintf(stdout, "$ %s\n", strings.Join(cmd.Args, " "))
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, stdout, stderr
 	return cmd.Run()
 }

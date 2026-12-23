@@ -11,6 +11,7 @@ import (
 	"github.com/gettack/tack/internal/engine"
 	"github.com/gettack/tack/internal/inventory"
 	"github.com/gettack/tack/internal/logx"
+	"github.com/gettack/tack/internal/process"
 	"github.com/gettack/tack/internal/state"
 )
 
@@ -170,8 +171,8 @@ func irreversible(steps []config.Step) []string {
 func (m *model) drawDeploy(c *canvas) {
 	if m.pending != nil {
 		left := max(1, int(math.Ceil(m.pending.at.Sub(m.now).Seconds())))
-		c.put(2, 2, fmt.Sprintf("Starting as root in %d s", left), bold)
-		c.putWrapped(2, 4, c.w-4, 3, "! A badly written step would have full rights on this server. An account in the tack group limits the damage.", warn)
+		c.put(2, 2, fmt.Sprintf("Starting as %s in %d s", process.SuperuserName, left), bold)
+		c.putWrapped(2, 4, c.w-4, 3, "! A badly written step would have full rights on this server. A dedicated account limits the damage.", warn)
 		drawKeys(c, hint{"Esc", "cancel"})
 		return
 	}

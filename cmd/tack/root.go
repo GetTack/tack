@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gettack/tack/internal/engine"
+	"github.com/gettack/tack/internal/process"
 )
 
 // rootDelay laisse le temps d'annuler une exécution en root involontaire.
@@ -18,7 +19,7 @@ const rootDelay = 5
 // acceptRoot prévient avant d'exécuter des étapes en root et laisse le temps
 // d'annuler. Il renvoie false si l'utilisateur l'a fait.
 func (f *flags) acceptRoot(stdout io.Writer) bool {
-	if os.Geteuid() != 0 || f.allowRoot {
+	if !process.Superuser() || f.allowRoot {
 		return true
 	}
 	// SIGHUP compris : une session coupée ici n'a encore rien commencé.
@@ -28,7 +29,7 @@ func (f *flags) acceptRoot(stdout io.Writer) bool {
 }
 
 func countdownAsRoot(ctx context.Context, stdout io.Writer, tick time.Duration) bool {
-	fmt.Fprintf(stdout, "⚠ running as root: a badly written step would have full rights on this server\n  Ctrl+C to cancel, starting in")
+	fmt.Fprintf(stdout, "⚠ running as %s: a badly written step would have full rights on this server\n  Ctrl+C to cancel, starting in", process.SuperuserName)
 	for left := rootDelay; left > 0; left-- {
 		fmt.Fprintf(stdout, " %d", left)
 		select {
@@ -45,9 +46,9 @@ func countdownAsRoot(ctx context.Context, stdout io.Writer, tick time.Duration) 
 // refuseRoot refuse sans --allow-root un processus permanent en root : la
 // porte n'en a pas besoin.
 func (f *flags) refuseRoot(stdout io.Writer) (code int, refused bool) {
-	if os.Geteuid() != 0 || f.allowRoot {
+	if !process.Superuser() || f.allowRoot {
 		return 0, false
 	}
-	fmt.Fprintln(stdout, "✗ refusing to run as root: use an account in the tack group, or --allow-root")
+	fmt.Fprintf(stdout, "✗ refusing to run as %s: use a dedicated account, or --allow-root\n", process.SuperuserName)
 	return engine.ExitConfig, true
 }

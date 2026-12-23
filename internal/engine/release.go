@@ -7,7 +7,6 @@ import (
 	"net"
 	"slices"
 	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/gettack/tack/internal/check"
@@ -194,7 +193,7 @@ func portUsed(port int) bool {
 	}
 	conn, err := net.ListenPacket("udp", addr)
 	if err != nil {
-		return errors.Is(err, syscall.EADDRINUSE)
+		return errors.Is(err, errPortUsed)
 	}
 	_ = conn.Close()
 	return false

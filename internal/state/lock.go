@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 )
 
@@ -19,8 +18,8 @@ var ErrLocked = errors.New("a deployment of this project is already running")
 const lockPollInterval = 500 * time.Millisecond
 
 // LockInfo décrit le détenteur du verrou, pour les messages d'erreur. Le
-// verrou lui-même est le flock du fichier, libéré par le noyau à la mort du
-// processus.
+// verrou lui-même est celui du système sur le fichier, libéré par le noyau à
+// la mort du processus.
 type LockInfo struct {
 	PID       int       `json:"pid"`
 	ID        string    `json:"id,omitempty"`
@@ -50,12 +49,12 @@ func (s *Store) TryLock() (*Lock, error) {
 	default:
 		return nil, fmt.Errorf("creating the lock: %w", err)
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := lockFile(f); err != nil {
 		f.Close()
-		if errors.Is(err, syscall.EWOULDBLOCK) {
+		if errors.Is(err, ErrLocked) {
 			return nil, ErrLocked
 		}
-		return nil, fmt.Errorf("flock: %w", err)
+		return nil, fmt.Errorf("taking the lock: %w", err)
 	}
 	return &Lock{f: f}, nil
 }

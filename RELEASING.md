@@ -1,6 +1,6 @@
 # Publishing a version
 
-The binaries are built and published by GoReleaser (`.goreleaser.yaml`) when a `v*` tag is pushed (`.github/workflows/release.yml`). They are published on GitHub Releases with `SHA256SUMS`, its signature `SHA256SUMS.minisig` and `install.sh`.
+The binaries are built and published by GoReleaser (`.goreleaser.yaml`) when a `v*` tag is pushed (`.github/workflows/release.yml`). They are published on GitHub Releases with `SHA256SUMS`, its signature `SHA256SUMS.minisig`, `install.sh` and `install.ps1`.
 
 ## Once only: the signing key
 
@@ -31,11 +31,11 @@ The binaries are built and published by GoReleaser (`.goreleaser.yaml`) when a `
    git push origin v0.1.0
    ```
 
-3. The workflow runs the tests, builds the linux/amd64 and linux/arm64 binaries, signs `SHA256SUMS`, publishes the version and checks the published signature.
-4. Sign `install.sh`, then publish both files at the root of `tack.naosis.me`, next to the site (`gettack/site` repository):
+3. The workflow runs the tests, builds the Linux, macOS and Windows binaries (amd64 and arm64), signs `SHA256SUMS`, publishes the version and checks the published signature.
+4. Sign `install.sh` and `install.ps1`, then publish the four files at the root of `tack.naosis.me`, next to the site (`gettack/site` repository):
 
    ```sh
-   minisign -S -s tack.key -m install.sh      # produces install.sh.minisig
+   minisign -S -s tack.key -m install.sh install.ps1    # produces the two .minisig files
    ```
 
 5. Check the result on a clean machine:
