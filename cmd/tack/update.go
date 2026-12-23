@@ -16,6 +16,7 @@ import (
 
 	"github.com/gettack/tack/internal/engine"
 	"github.com/gettack/tack/internal/process"
+	"github.com/gettack/tack/internal/service"
 	"github.com/gettack/tack/internal/update"
 )
 
@@ -59,8 +60,22 @@ func cmdUpdate(args []string, stdout, stderr io.Writer) int {
 		return engine.ExitFailed
 	}
 	fmt.Fprintf(stdout, "✓ signature verified\n✓ tack %s → %s\n", version, latest)
-	fmt.Fprintln(stdout, "  A tack door or tack follow that is already running keeps the old version until it restarts.")
+	reloadFollows(stdout, service.Installed())
+	fmt.Fprintln(stdout, "  A tack door that is already running keeps the old version until it restarts.")
 	return 0
+}
+
+// reloadFollows fait passer les services de suivi à la nouvelle version. La
+// porte n'est pas relancée : elle porte le trafic. Un échec n'annule pas la
+// mise à jour, déjà faite.
+func reloadFollows(stdout io.Writer, projects []string) {
+	for _, project := range projects {
+		if err := service.Reload(project); err != nil {
+			fmt.Fprintf(stdout, "⚠ %s keeps the old version: %v\n  To restart it: sudo systemctl restart %s\n", service.Unit(project), err, service.Unit(project))
+			continue
+		}
+		fmt.Fprintf(stdout, "✓ %s uses the new version\n", service.Unit(project))
+	}
 }
 
 func installUpdate(ctx context.Context, src update.Source, latest string) error {

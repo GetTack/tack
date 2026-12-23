@@ -71,6 +71,10 @@ func Install(f Follow) error {
 	return systemctl("restart", Unit(f.Project))
 }
 
+// Reload relance l'unité d'un projet pour qu'elle utilise le binaire installé.
+// Une unité arrêtée le reste.
+func Reload(project string) error { return systemctl("try-restart", Unit(project)) }
+
 // Remove arrête et supprime l'unité d'un projet. Il renvoie false si elle
 // n'existe pas.
 func Remove(project string) (bool, error) {
