@@ -33,6 +33,18 @@ type GitSpec struct {
 	Remote string `yaml:"remote"`
 	Branch string `yaml:"branch"`
 	Pull   bool   `yaml:"pull"`
+	// Autodeploy déploie chaque nouveau commit de Branch, quel que soit Pull.
+	Autodeploy bool `yaml:"autodeploy"`
+	// Check est le délai entre deux lectures de la branche, en secondes.
+	Check *int `yaml:"check"`
+}
+
+// CheckInterval renvoie le délai entre deux lectures de la branche.
+func (g GitSpec) CheckInterval() time.Duration {
+	if g.Check == nil {
+		return defaultGitCheck
+	}
+	return time.Duration(*g.Check) * time.Second
 }
 
 // ComposeSpec active les raccourcis Docker Compose.

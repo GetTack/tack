@@ -61,6 +61,8 @@ type Project struct {
 	Ahead      []gitx.Commit
 	AheadTotal int
 	AheadKnown bool
+	// Autodeploys indique que chaque nouveau commit est déployé tout seul.
+	Autodeploys bool
 	// DoorErr est l'erreur de la porte, nil si elle répond ou n'est pas utilisée.
 	DoorErr error
 	// Containers est nil si le projet n'utilise pas la section compose, ou si
@@ -205,6 +207,7 @@ func (p *Project) inspect(ctx context.Context, root string) {
 	ctx, cancel := context.WithTimeout(ctx, inspectTimeout)
 	defer cancel()
 	p.inspectSource(ctx)
+	p.inspectAutodeploy(root)
 	if cfg.Release != nil && cfg.Release.Door != nil {
 		p.DoorErr = door.Check(ctx, state.New(root, p.Name).DoorSocket(), cfg.Release.Door.Listen, cfg.Release.Door.Protocols)
 	}
@@ -221,6 +224,25 @@ func (p *Project) inspect(ctx context.Context, root string) {
 		if Healthy(c) {
 			p.Containers.Running++
 		}
+	}
+}
+
+// inspectAutodeploy signale un suivi demandé mais absent ou bloqué. Un projet
+// sans version en production n'a pas encore de suivi, ou l'a mis en pause.
+func (p *Project) inspectAutodeploy(root string) {
+	if !p.Config.Git.Autodeploy || p.LiveTag == "" {
+		return
+	}
+	followed, err := state.New(root, p.Name).FollowStatus()
+	switch {
+	case err != nil:
+		p.problemf("autodeploy: %v", err)
+	case followed == nil:
+		p.problemf("autodeploy: nothing follows the branch, run tack deploy again")
+	case followed.Problem != "":
+		p.problemf("autodeploy: %s", followed.Problem)
+	default:
+		p.Autodeploys = true
 	}
 }
 

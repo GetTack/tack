@@ -32,7 +32,7 @@ Usage:
   tack plan                  simulates the deployment, without running anything
   tack validate              checks tack.yml and env_file
   tack init                  generates a tack.yml
-  tack follow [--every 1m]   deploys each new commit of git.branch, until stopped
+  tack follow                deploys each new commit of git.branch, until stopped
   tack rollback [id|sha]     goes back to a version that was deployed successfully
   tack down                  stops what the project deployed
   tack list [--scan DIR]     projects on this server, with their version and containers
@@ -50,7 +50,10 @@ Options:
   --pull               fetch + merge --ff-only of git.branch before deploying
   --allow-dirty        accepts modified tracked files
   --wait DURATION      waits for the lock to be released (e.g. 5m)
-  --every DURATION     time between two looks at the branch (follow, default: 1m)
+  --every DURATION     time between two looks at the branch (follow, default: git.check)
+  --install            creates the service that follows the branch (follow, git.autodeploy)
+  --uninstall          deletes that service (follow)
+  --autodeploy         pauses while git.autodeploy is not true (follow, used by that service)
   --no-notify          sends no notification
   --allow-root         runs as root (or administrator) without waiting; required for door and follow
   -v                   prints all command output (default in CI)

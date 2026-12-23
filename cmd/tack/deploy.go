@@ -40,7 +40,11 @@ func cmdDeploy(args []string, stdout, stderr io.Writer) int {
 	f.opts.Console = stdout
 	f.opts.Verbose = f.verboseOutput()
 	f.opts.Signals = deploySignals()
-	return engine.Deploy(f.opts)
+	code := engine.Deploy(f.opts)
+	if code == 0 {
+		ensureFollowed(f.file, stdout)
+	}
+	return code
 }
 
 func cmdPlan(args []string, stdout, stderr io.Writer) int {

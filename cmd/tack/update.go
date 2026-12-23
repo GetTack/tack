@@ -59,7 +59,7 @@ func cmdUpdate(args []string, stdout, stderr io.Writer) int {
 		return engine.ExitFailed
 	}
 	fmt.Fprintf(stdout, "✓ signature verified\n✓ tack %s → %s\n", version, latest)
-	fmt.Fprintln(stdout, "  A tack door that is already running keeps the old version until it restarts.")
+	fmt.Fprintln(stdout, "  A tack door or tack follow that is already running keeps the old version until it restarts.")
 	return 0
 }
 

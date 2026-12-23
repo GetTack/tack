@@ -233,6 +233,7 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 		{"compose sans service", head + "compose: {services: []}\nsteps: [{uses: compose/build}]\n", "compose.services: at least one service"},
 		{"compose sans fichier", "version: 1\nname: app\ncompose: {services: [api], file: nope.yml}\nsteps: [{uses: compose/build}]\n", "compose.file: nope.yml not found"},
 		{"health inconnu", head + "compose: {services: [api], health: ready}\nsteps: [{uses: compose/build}]\n", `compose.health: invalid value "ready"`},
+		{"délai git trop court", head + "git: {autodeploy: true, check: 5}\nsteps: [{name: a, run: x}]\n", "git.check: must be at least 10"},
 		{"branche git en option", head + "git: {branch: --upload-pack=x}\nsteps: [{name: a, run: x}]\n", `git.branch: invalid value "--upload-pack=x"`},
 		{"history.keep nul", head + "history: {keep: 0}\nsteps: [{name: a, run: x}]\n", "history.keep: must be at least 1"},
 		{"env_file relatif", head + "env_file: secrets.env\nsteps: [{name: a, run: x}]\n", "env_file: must be an absolute path"},

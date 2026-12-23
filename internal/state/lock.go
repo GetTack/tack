@@ -34,8 +34,10 @@ type Lock struct {
 func (s *Store) lockPath() string { return filepath.Join(s.dir, "lock") }
 
 // TryLock prend le verrou sans attendre, ou renvoie ErrLocked.
-func (s *Store) TryLock() (*Lock, error) {
-	f, err := os.OpenFile(s.lockPath(), os.O_RDWR|os.O_CREATE|os.O_EXCL, filePerm)
+func (s *Store) TryLock() (*Lock, error) { return tryLock(s.lockPath()) }
+
+func tryLock(path string) (*Lock, error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, filePerm)
 	switch {
 	case err == nil:
 		if err := f.Chmod(filePerm); err != nil {
@@ -43,7 +45,7 @@ func (s *Store) TryLock() (*Lock, error) {
 			return nil, err
 		}
 	case errors.Is(err, fs.ErrExist):
-		if f, err = os.OpenFile(s.lockPath(), os.O_RDWR, 0); err != nil {
+		if f, err = os.OpenFile(path, os.O_RDWR, 0); err != nil {
 			return nil, fmt.Errorf("opening the lock: %w", err)
 		}
 	default:
@@ -62,9 +64,13 @@ func (s *Store) TryLock() (*Lock, error) {
 // Lock prend le verrou, en réessayant pendant wait au plus. Il s'arrête
 // avec context.Cause(ctx) si ctx se termine.
 func (s *Store) Lock(ctx context.Context, wait time.Duration) (*Lock, error) {
+	return waitLock(ctx, s.lockPath(), wait)
+}
+
+func waitLock(ctx context.Context, path string, wait time.Duration) (*Lock, error) {
 	deadline := time.Now().Add(wait)
 	for {
-		l, err := s.TryLock()
+		l, err := tryLock(path)
 		if !errors.Is(err, ErrLocked) || !time.Now().Before(deadline) {
 			return l, err
 		}
@@ -88,7 +94,9 @@ func (s *Store) ReadLockInfo() (LockInfo, error) {
 }
 
 // SetInfo écrit la description du détenteur dans le fichier de verrou.
-func (l *Lock) SetInfo(info LockInfo) error {
+func (l *Lock) SetInfo(info LockInfo) error { return l.write(info) }
+
+func (l *Lock) write(info any) error {
 	data, err := json.Marshal(info)
 	if err != nil {
 		return err

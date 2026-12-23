@@ -210,7 +210,11 @@ func TestNotifySendsOnlyToSubscribedChannels(t *testing.T) {
 		subscribed(webhookAt(defaults.url), config.DefaultEvents...),
 	)
 	for _, event := range config.Events {
-		d.Notify(event, recordFor(t, event))
+		if event == config.EventPush {
+			d.NotifyPush(Push{Project: "shop", Remote: "origin", Branch: "main", SHA: "a1b2c3d4e5f6", Host: "prod-1"})
+		} else {
+			d.Notify(event, recordFor(t, event))
+		}
 		if warnings := d.Wait(); len(warnings) > 0 {
 			t.Fatalf("avertissements inattendus : %q", warnings)
 		}

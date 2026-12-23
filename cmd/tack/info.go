@@ -60,6 +60,9 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "  live       %s · deploy %s%s\n", liveTag, liveID, when)
 	}
+	if p.Git.Autodeploy {
+		printAutodeploy(stdout, p, store)
+	}
 	if p.Release != nil {
 		printRelease(stdout, p.Release, store, records)
 	}
@@ -79,6 +82,21 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "  orphaned   process %d is gone: the next tack deploy will mark %s as ABORTED\n", last.PID, last.ID)
 	}
 	return 0
+}
+
+// printAutodeploy dit si la branche est suivie, et ce qui bloque sinon.
+func printAutodeploy(stdout io.Writer, p *config.Project, store *state.Store) {
+	followed, err := store.FollowStatus()
+	switch {
+	case err != nil:
+		fmt.Fprintf(stdout, "  autodeploy ✗ %v\n", err)
+	case followed == nil:
+		fmt.Fprintln(stdout, "  autodeploy ✗ nothing follows the branch: run tack deploy again")
+	case followed.Problem != "":
+		fmt.Fprintf(stdout, "  autodeploy ✗ %s\n", followed.Problem)
+	default:
+		fmt.Fprintf(stdout, "  autodeploy on: %s/%s every %s\n", p.Git.Remote, p.Git.Branch, p.Git.CheckInterval())
+	}
 }
 
 // printRelease affiche l'emplacement en production et l'état de la porte.

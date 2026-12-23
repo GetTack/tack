@@ -12,6 +12,7 @@ import (
 
 	"github.com/gettack/tack/internal/engine"
 	"github.com/gettack/tack/internal/paths"
+	"github.com/gettack/tack/internal/service"
 )
 
 // cmdUninstall supprime tack. TACK_STATE_DIR est volontairement ignoré :
@@ -44,6 +45,13 @@ func cmdUninstall(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, "uninstall cancelled")
 			return engine.ExitFailed
 		}
+	}
+	for _, project := range service.Installed() {
+		if _, err := service.Remove(project); err != nil {
+			fmt.Fprintf(stdout, "✗ %v%s\n", err, permissionHintFor(err))
+			return engine.ExitFailed
+		}
+		fmt.Fprintf(stdout, "✓ %s deleted\n", service.Unit(project))
 	}
 	if err := removeBinary(bin); err != nil {
 		fmt.Fprintf(stdout, "✗ deleting %s: %v%s\n", bin, err, permissionHintFor(err))

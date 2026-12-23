@@ -104,6 +104,13 @@ This document lists the points where the implementation clarifies or changes the
 68. **`tack.local.yml` only moves `env_file`.** The place of the secrets depends on the server, but editing `tack.yml` there blocks deployments, and ignoring such an edit would deploy steps other than those of the commit shown. Everything else therefore stays in Git.
 69. **`TACK_ENV_FILE` gives that path to the compose file**, which often names the secrets file too.
 
+## Automatic deployment
+
+70. **`git.autodeploy` lives in `tack.yml`**, and the first deployment as root creates the service. The file asks for it, the output says it, and `tack uninstall` removes it. An account without root rights cannot create a system service: tack prints the command instead of calling `sudo`.
+71. **One service per project**, with the rights of the account that deploys: a project never gains those of another. It pauses when `autodeploy` is removed, rather than deleting its own service.
+72. **`tack follow` holds its own lock**, separate from the deployments': two of them could deploy the same commit twice. The file also says what blocks it, so that the interface can show it without reading the journal.
+73. **`push` is off by default**: with it, every deployment sends two messages.
+
 ## Open question
 
 - **Rollback from a git worktree** at the target SHA, so that the rollback uses the compose files of the old version. Outside the MVP. To be brought forward if the compose files change often.

@@ -166,7 +166,10 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 		return
 	}
 	end := c.put(2, 3, p.LiveTag, blue)
-	c.put(end, 3, "  live for "+formatAge(m.now.Sub(state.LiveSince(p.Records))), plain)
+	end = c.put(end, 3, "  live for "+formatAge(m.now.Sub(state.LiveSince(p.Records))), plain)
+	if p.Autodeploys {
+		c.put(end, 3, " · autodeploy on", good)
+	}
 	drawListening(c, 2, 4, x-4, p)
 
 	y := 5

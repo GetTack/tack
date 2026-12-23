@@ -43,6 +43,7 @@ type message struct {
 }
 
 var prefixes = map[string]string{
+	config.EventPush:           "[PUSH]",
 	config.EventStarted:        "[STARTED]",
 	config.EventSucceeded:      "[OK]",
 	config.EventFailed:         "[FAILED]",
@@ -203,6 +204,32 @@ func optional(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// Push est un nouveau commit vu sur la branche suivie.
+type Push struct {
+	Project, Remote, Branch, SHA, Host string
+}
+
+// pushMessage n'a pas d'enregistrement à décrire : le déploiement n'a pas
+// commencé, et peut encore être refusé.
+func pushMessage(p Push, mask *logx.Masker) (message, error) {
+	m := mask.Mask
+	title := fmt.Sprintf("%s %s · new commit %s (%s)", prefixes[config.EventPush], p.Project, p.SHA[:min(7, len(p.SHA))], p.Branch)
+	body, err := json.Marshal(map[string]string{
+		"event": config.EventPush, "project": m(p.Project), "host": m(p.Host),
+		"remote": m(p.Remote), "branch": m(p.Branch), "sha": m(p.SHA),
+	})
+	if err != nil {
+		return message{}, err
+	}
+	return message{
+		event:    config.EventPush,
+		title:    m(title),
+		text:     m(fmt.Sprintf("%s\nSeen on %s by %s: tack will deploy it", title, p.Remote, p.Host)),
+		payload:  body,
+		priority: priority(config.EventPush),
+	}, nil
 }
 
 // testMessage est le message de tack notify test.

@@ -2,6 +2,7 @@ package follow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -19,11 +20,12 @@ const validYML = "version: 1\nname: app\nsteps: [{name: up, run: echo ok}]\n"
 // même branche, et un déploiement qui ne fait qu'écrire l'historique.
 type fixture struct {
 	*follower
-	t        *testing.T
-	dev      string
-	status   string
-	deployed []string
-	log      strings.Builder
+	t         *testing.T
+	dev       string
+	status    string
+	deployed  []string
+	log       strings.Builder
+	announced []string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -47,7 +49,7 @@ func newFixture(t *testing.T) *fixture {
 	x.follower = &follower{
 		Options: Options{ConfigPath: path, Every: time.Millisecond, Deploy: x.deploy, Logf: func(format string, args ...any) {
 			fmt.Fprintf(&x.log, format+"\n", args...)
-		}},
+		}, Announce: func(_ *config.Project, sha string) { x.announced = append(x.announced, sha) }, Problem: func(string) {}},
 		proj:  proj,
 		store: state.New(state.Root(), proj.Name),
 	}
@@ -211,5 +213,43 @@ func TestSameProblemIsLoggedOnce(t *testing.T) {
 	x.report(nil)
 	if !strings.Contains(x.log.String(), "following again") {
 		t.Errorf("reprise non signalée :\n%s", x.log.String())
+	}
+}
+
+func TestAutodeployFollowsTackYML(t *testing.T) {
+	x := newFixture(t)
+	x.Autodeploy, x.Every = true, 0
+	x.expect(0, "git.autodeploy")
+
+	enabled := strings.Replace(validYML, "steps:", "git: {pull: false, autodeploy: true, check: 60}\nsteps:", 1)
+	sha := x.push(map[string]string{"tack.yml": enabled})
+	testutil.Git(t, x.proj.Dir, "pull", "-q", "--ff-only", "origin", "main")
+	x.expect(1, "")
+	if x.deployed[0] != sha || x.interval() != time.Minute {
+		t.Errorf("déployé %v, délai %s", x.deployed, x.interval())
+	}
+	x.push(map[string]string{"tack.yml": validYML})
+	x.expect(2, "")
+	x.push(map[string]string{"a": "1"})
+	x.expect(2, "git.autodeploy")
+}
+
+func TestPushIsAnnouncedOnceEvenIfBlocked(t *testing.T) {
+	x := newFixture(t)
+	x.expect(1, "")
+	sha := x.push(map[string]string{"a": "1"})
+	testutil.WriteFile(t, x.ConfigPath, validYML+"# local\n")
+	x.expect(1, "tack.yml")
+	x.expect(1, "tack.yml")
+	if len(x.announced) != 2 || x.announced[1] != sha {
+		t.Errorf("annonces : %v, attendu une seule de %s", x.announced, sha)
+	}
+}
+
+func TestReportHidesCredentials(t *testing.T) {
+	x := newFixture(t)
+	x.report(errors.New("cannot read https://user:s3cret@example.com/a.git"))
+	if out := x.log.String(); strings.Contains(out, "s3cret") || !strings.Contains(out, "example.com") {
+		t.Errorf("journal : %s", out)
 	}
 }

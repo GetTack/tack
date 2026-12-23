@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"time"
 
 	"github.com/gettack/tack/internal/config"
@@ -27,8 +28,15 @@ const (
 type Options struct {
 	// ConfigPath est le chemin absolu de tack.yml.
 	ConfigPath string
-	// Every est le délai entre deux lectures de la branche.
+	// Every remplace git.check s'il n'est pas nul.
 	Every time.Duration
+	// Autodeploy ne suit la branche que tant que git.autodeploy est activé.
+	Autodeploy bool
+	// Announce signale un nouveau commit, une seule fois et sans attendre :
+	// une notification ne retarde pas le déploiement.
+	Announce func(p *config.Project, sha string)
+	// Problem publie ce qui empêche de déployer, "" si tout va bien.
+	Problem func(problem string)
 	// Deploy déploie le commit courant du projet et attend la fin, ou celle
 	// de ctx. Le résultat se lit dans l'historique.
 	Deploy func(ctx context.Context) error
@@ -44,7 +52,12 @@ type follower struct {
 	store *state.Store
 	// problem est le dernier problème écrit : il n'est pas répété à chaque tour.
 	problem string
+	// announced est le dernier commit signalé.
+	announced string
 }
+
+// urlCredentials repère un identifiant placé dans l'URL du dépôt distant.
+var urlCredentials = regexp.MustCompile(`://[^/@\s]+@`)
 
 // Run suit la branche de proj jusqu'à la fin de ctx.
 func Run(ctx context.Context, proj *config.Project, opts Options) {
@@ -58,20 +71,29 @@ func Run(ctx context.Context, proj *config.Project, opts Options) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(f.Every):
+		case <-time.After(f.interval()):
 		}
 	}
+}
+
+// interval suit git.check : il change sans redémarrer le suivi.
+func (f *follower) interval() time.Duration {
+	if f.Every > 0 {
+		return f.Every
+	}
+	return f.proj.Git.CheckInterval()
 }
 
 func (f *follower) report(err error) {
 	problem := ""
 	if err != nil {
-		problem = err.Error()
+		problem = urlCredentials.ReplaceAllString(err.Error(), "://***@")
 	}
 	if problem == f.problem {
 		return
 	}
 	f.problem = problem
+	f.Problem(problem)
 	if problem == "" {
 		f.Logf("✓ following again")
 		return
@@ -85,6 +107,9 @@ func (f *follower) check(ctx context.Context) error {
 	invalid := f.reload()
 	if errors.Is(invalid, errRenamed) {
 		return invalid
+	}
+	if f.Autodeploy && !f.proj.Git.Autodeploy {
+		return errDisabled
 	}
 	records, err := f.store.List()
 	if err != nil {
@@ -103,6 +128,11 @@ func (f *follower) check(ctx context.Context) error {
 	if state.Attempted(records, tip) {
 		return nil
 	}
+	if f.announced != tip {
+		f.announced = tip
+		f.Logf("↓ %s/%s: new commit %s", git.Remote, git.Branch, tip[:min(7, len(tip))])
+		f.Announce(f.proj, tip)
+	}
 	if err := f.pull(ctx, tip); err != nil {
 		if errors.Is(err, state.ErrLocked) {
 			return nil // un déploiement est en cours : au tour suivant
@@ -115,13 +145,15 @@ func (f *follower) check(ctx context.Context) error {
 	if err := f.validate(); err != nil {
 		return err
 	}
-	f.Logf("↓ %s/%s: new commit %s", git.Remote, git.Branch, tip[:min(7, len(tip))])
 	return f.Deploy(ctx)
 }
 
 // errRenamed arrête le suivi d'un projet renommé : son historique n'est plus
 // le même, et l'ancien nom tourne peut-être encore.
 var errRenamed = errors.New("the project name changed in tack.yml: deploy it by hand, then restart tack follow")
+
+// errDisabled met en pause le service quand autodeploy est retiré de tack.yml.
+var errDisabled = errors.New("paused: git.autodeploy is not true in tack.yml")
 
 // reload relit tack.yml et garde la configuration précédente s'il est invalide.
 func (f *follower) reload() error {

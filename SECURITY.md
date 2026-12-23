@@ -10,7 +10,7 @@ tack runs on the server with the rights of the account that starts it. Between t
 
 ### Pushing to the deployed branch means running code on the server
 
-`tack.yml` describes arbitrary shell commands, and tack runs them: that is its purpose, like a CI. Anyone who can change `tack.yml`, a script it calls or a `Dockerfile` on the deployed branch can therefore run code on the server, at the next `tack deploy --pull`. With `tack follow`, this happens on its own within a minute of the push, with nobody to confirm.
+`tack.yml` describes arbitrary shell commands, and tack runs them: that is its purpose, like a CI. Anyone who can change `tack.yml`, a script it calls or a `Dockerfile` on the deployed branch can therefore run code on the server, at the next `tack deploy --pull`. With `tack follow`, this happens on its own within seconds of the push, with nobody to confirm.
 
 - Protect the deployed branch: mandatory review, no direct push.
 - Deploy with a dedicated account (for example `deployer`), member of the `tack` group, with no rights beyond what the steps require.

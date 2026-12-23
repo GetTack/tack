@@ -293,3 +293,17 @@ func TestWebhookPayloadMasksSecrets(t *testing.T) {
 		t.Errorf("secret non masqué dans le champ %s du JSON", path)
 	}
 }
+
+func TestPushMessageNamesTheCommitAndMasksSecrets(t *testing.T) {
+	msg, err := pushMessage(Push{Project: "shop", Remote: "origin", Branch: "s3cret-branch", SHA: "a1b2c3d4e5f6", Host: "prod-1"}, logx.NewMasker([]string{"s3cret"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(msg.text, "[PUSH] shop · new commit a1b2c3d (***-branch)") {
+		t.Errorf("texte : %s", msg.text)
+	}
+	var body map[string]string
+	if err := json.Unmarshal(msg.payload, &body); err != nil || body["sha"] != "a1b2c3d4e5f6" || body["branch"] != "***-branch" {
+		t.Errorf("corps : %v, %v", body, err)
+	}
+}

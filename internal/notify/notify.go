@@ -94,15 +94,29 @@ func (d *Dispatcher) Notify(event string, rec *state.Record) {
 		d.warn(fmt.Sprintf("notification %s not built: %v", event, err))
 		return
 	}
+	d.dispatch(msg)
+}
+
+// NotifyPush annonce un nouveau commit aux canaux abonnés, en arrière-plan.
+func (d *Dispatcher) NotifyPush(p Push) {
+	msg, err := pushMessage(p, d.mask)
+	if err != nil {
+		d.warn(fmt.Sprintf("notification %s not built: %v", config.EventPush, err))
+		return
+	}
+	d.dispatch(msg)
+}
+
+func (d *Dispatcher) dispatch(msg message) {
 	for _, ch := range d.channels {
-		if !slices.Contains(ch.events, event) {
+		if !slices.Contains(ch.events, msg.event) {
 			continue
 		}
 		d.wg.Add(1)
 		go func() {
 			defer d.wg.Done()
 			if err := d.deliver(ch, msg); err != nil {
-				d.warn(fmt.Sprintf("notification %s not sent (%s): %v", event, ch.label, err))
+				d.warn(fmt.Sprintf("notification %s not sent (%s): %v", msg.event, ch.label, err))
 			}
 		}()
 	}

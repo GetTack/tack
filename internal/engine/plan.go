@@ -48,6 +48,9 @@ func Plan(opts DeployOptions) int {
 			code = ExitFailed
 		}
 	}
+	if p.Git.Autodeploy {
+		con.printf("  autodeploy each new commit of %s/%s, looking every %s\n", p.Git.Remote, p.Git.Branch, p.Git.CheckInterval())
+	}
 	switch {
 	case (opts.Pull || p.Git.Pull) && err == nil && src.SHA == "":
 		con.printf("  git        ✗ %v\n", errPullWithoutGit)

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gettack/tack/internal/config"
 	"github.com/gettack/tack/internal/engine"
 	"github.com/gettack/tack/internal/follow"
 	"github.com/gettack/tack/internal/gitx"
@@ -19,29 +20,35 @@ import (
 	"github.com/gettack/tack/internal/state"
 )
 
-const (
-	defaultEvery = time.Minute
-	// minEvery évite de se faire limiter par l'hébergeur du dépôt.
-	minEvery = 10 * time.Second
-)
+// minEvery évite de se faire limiter par l'hébergeur du dépôt.
+const minEvery = 10 * time.Second
 
 // cmdFollow suit la branche du projet au premier plan, jusqu'à SIGINT ou
 // SIGTERM. C'est un service à confier au système, comme la porte.
 func cmdFollow(args []string, stdout, stderr io.Writer) int {
 	f := newFlags("follow").withAllowRoot()
-	every := f.Duration("every", defaultEvery, "")
+	every := f.Duration("every", 0, "")
+	autodeploy := f.Bool("autodeploy", false, "")
+	install := f.Bool("install", false, "")
+	uninstall := f.Bool("uninstall", false, "")
 	noNotify := f.Bool("no-notify", false, "")
 	if _, code, ok := f.parse(args, 0, stdout, stderr); !ok {
 		return code
 	}
-	if *every < minEvery {
+	if *every != 0 && *every < minEvery {
 		fmt.Fprintf(stderr, "tack: --every must be at least %s\n", minEvery)
 		return engine.ExitConfig
+	}
+	switch {
+	case *install:
+		return cmdInstallFollow(f, stdout)
+	case *uninstall:
+		return cmdUninstallFollow(f, stdout)
 	}
 	if code, refused := f.refuseRoot(stdout); refused {
 		return code
 	}
-	p, _, _, code := loadHistory(f.file, stdout)
+	p, store, _, code := loadHistory(f.file, stdout)
 	if code != 0 {
 		return code
 	}
@@ -65,6 +72,25 @@ func cmdFollow(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "✗ %v\n", err)
 		return engine.ExitInternal
 	}
+	if err := store.Init(); err != nil {
+		fmt.Fprintf(stdout, "✗ cannot access the history: %v\n", err)
+		return engine.ExitInternal
+	}
+	lock, err := store.LockFollow(ctx)
+	if err != nil {
+		fmt.Fprintf(stdout, "✗ %v\n", err)
+		return engine.ExitLocked
+	}
+	defer func() { _ = lock.Release() }()
+	logf := func(format string, args ...any) {
+		fmt.Fprintf(stdout, "%s %s\n", time.Now().Format(time.RFC3339), fmt.Sprintf(format, args...))
+	}
+	publish := func(problem string) {
+		if err := lock.SetFollowInfo(state.FollowInfo{PID: os.Getpid(), Problem: problem}); err != nil {
+			logf("⚠ state not written: %v", err)
+		}
+	}
+	publish("")
 	deploy := []string{"deploy", "-f", file}
 	if f.allowRoot {
 		deploy = append(deploy, "--allow-root")
@@ -75,14 +101,28 @@ func cmdFollow(args []string, stdout, stderr io.Writer) int {
 	if f.verbose {
 		deploy = append(deploy, "-v")
 	}
-	fmt.Fprintf(stdout, "following %s/%s for %s, every %s\n", p.Git.Remote, p.Git.Branch, p.Name, *every)
+	interval := *every
+	if interval == 0 {
+		interval = p.Git.CheckInterval()
+	}
+	fmt.Fprintf(stdout, "following %s/%s for %s, every %s\n", p.Git.Remote, p.Git.Branch, p.Name, interval)
 	follow.Run(ctx, p, follow.Options{
 		ConfigPath: file,
 		Every:      *every,
-		Deploy:     func(ctx context.Context) error { return deployApart(ctx, stdout, exe, p.Dir, deploy) },
-		Logf: func(format string, args ...any) {
-			fmt.Fprintf(stdout, "%s %s\n", time.Now().Format(time.RFC3339), fmt.Sprintf(format, args...))
+		Autodeploy: *autodeploy,
+		Problem:    publish,
+		Announce: func(p *config.Project, sha string) {
+			if *noNotify {
+				return
+			}
+			go func() {
+				for _, w := range engine.NotifyPush(p, sha) {
+					logf("⚠ %s", w)
+				}
+			}()
 		},
+		Deploy: func(ctx context.Context) error { return deployApart(ctx, stdout, exe, p.Dir, deploy) },
+		Logf:   logf,
 	})
 	return 0
 }

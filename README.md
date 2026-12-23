@@ -178,6 +178,8 @@ git:
   remote: origin                  # default
   branch: main                    # default
   pull: false                     # true: fetch + merge --ff-only before deploying
+  autodeploy: false               # true: pulls and deploys each new commit by itself, whatever pull says
+  check: 10                       # seconds between two looks at the branch, 10 at least
 
 steps:
   - name: build
@@ -329,7 +331,7 @@ release:
 | `tack history [-n N]` | lists the deployments |
 | `tack logs [id]` | log of a deployment (the latest by default) |
 | `tack door` | runs the door of `release.door` (to be run as a service) |
-| `tack follow [--every 1m]` | deploys each new commit of `git.branch` (to be run as a service) |
+| `tack follow [--install\|--uninstall]` | deploys each new commit of `git.branch`; with an option, creates or deletes its service |
 | `tack notify test` | sends a test message to each channel |
 | `tack version`, `tack uninstall [--purge]` | |
 | `tack update [--check]` | installs the latest published version, after checking its signature |
@@ -348,38 +350,24 @@ The address shown is that of the door, or the ports published by Docker (`compos
 
 ### Following a branch
 
-`tack follow` looks at `git.branch` on `git.remote` every minute (`--every`, 10 s at least) and deploys its latest commit, as `tack deploy --pull` would. It opens no port and needs no CI. If several commits arrive together, only the latest is deployed. On first start, it deploys the current commit if it never was.
+```yaml
+git:
+  autodeploy: true
+  check: 10        # seconds between two looks at the branch: 10 by default, and at least
+```
+
+With `git.autodeploy`, tack looks at `git.branch` on `git.remote` and deploys its latest commit, as `tack deploy --pull` would and whatever `git.pull` says. It opens no port and needs no CI. If several commits arrive together, only the latest is deployed.
+
+On Linux with systemd, the first successful `tack deploy` as root creates the service `tack-follow-<name>`. If another account deploys, run `sudo tack follow --install` once: the service runs with that account. Elsewhere, run `tack follow --autodeploy` as a service yourself: use the launchd agent or the scheduled task of [the door](docs/blue-green.md#the-door), with `follow --autodeploy` instead of `door`.
 
 - **A commit is only tried once**, whether it succeeds or not. After a failure or a `tack rollback`, tack waits for the next commit. To try the same one again, run `tack deploy`.
 - **It pauses after `tack down` and after a failed rollback**, until someone deploys or rolls back by hand.
 - **It never overwrites local work**: modified files, commits not pushed or a diverged branch stop it from deploying until you fix them.
-- An invalid `tack.yml` is not deployed; the next commit can repair it. If the project name changes, deploy by hand, then restart `tack follow`.
-- Deployments send the usual notifications, and the history shows `(follow)`. Whatever prevents a deployment from starting is only written to the output of `tack follow`.
+- **It stops with `autodeploy: false`**: that commit is still deployed, then tack pauses. To start again, set it to `true` and deploy by hand once.
+- An invalid `tack.yml` is not deployed; the next commit can repair it. If the project name changes, delete the service before pushing, then deploy by hand.
+- Deployments send the usual notifications, and the history shows `(follow)`. The `push` event announces a new commit before its deployment. Whatever prevents a deployment from starting is shown by `tack status` and the interface.
 
-The account must be able to read the remote without typing a password: use a read-only deploy key. Run it as a service:
-
-```ini
-# /etc/systemd/system/kalendoo-follow.service
-[Unit]
-Description=tack follow of kalendoo
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-User=deployer
-Group=tack
-ExecStart=/usr/local/bin/tack follow -f /opt/kalendoo/tack.yml
-Restart=always
-RestartSec=10
-# Required: without it, stopping this service also stops a deployment in
-# progress and any process your steps left running.
-KillMode=process
-
-[Install]
-WantedBy=multi-user.target
-```
-
-On macOS and Windows, use the launchd agent or the scheduled task of [the door](docs/blue-green.md#the-door), with `follow` instead of `door`.
+The account must be able to read the remote without typing a password: use a read-only deploy key. `tack follow` does the same in the foreground, with or without `autodeploy`.
 
 ### Stopping a project
 
@@ -456,7 +444,7 @@ By default, command output is folded, and only its last 20 lines are shown on fa
 
 ```yaml
 notify:
-  on: [succeeded, failed, rolled_back, rollback_failed, aborted]   # global filter; started is off by default
+  on: [succeeded, failed, rolled_back, rollback_failed, aborted]   # global filter; push and started are off by default
   channels:
     - type: discord
       url: ${DISCORD_WEBHOOK_URL}
@@ -477,7 +465,7 @@ notify:
 
 A failed notification changes neither the status nor the exit code: it becomes a warning. Each channel gets 3 attempts of at most 5 s, and channels are notified in parallel. An unreachable channel adds about twenty seconds at most.
 
-The generic webhook sends a JSON `POST` with the fields `event`, `project`, `deployment_id`, `kind`, `status`, `reason`, `host`, `sha`, `branch`, `triggered_by`, `origin` (`user`, `ci` or `follow`), `failed_step`, `error`, `warnings`, `rollback{target_id,target_tag}`, `started_at`, `finished_at` and `duration_ms`. It comes with the headers `X-Tack-Event` and `X-Tack-Signature: sha256=<hex HMAC-SHA256 of the body>`. The receiver must compare the signature in constant time; see [SECURITY.md](SECURITY.md).
+The generic webhook sends a JSON `POST` with the fields `event`, `project`, `deployment_id`, `kind`, `status`, `reason`, `host`, `sha`, `branch`, `triggered_by`, `origin` (`user`, `ci` or `follow`), `failed_step`, `error`, `warnings`, `rollback{target_id,target_tag}`, `started_at`, `finished_at` and `duration_ms`. The `push` event only has `event`, `project`, `host`, `remote`, `branch` and `sha`: nothing is deployed yet. The request comes with the headers `X-Tack-Event` and `X-Tack-Signature: sha256=<hex HMAC-SHA256 of the body>`. The receiver must compare the signature in constant time; see [SECURITY.md](SECURITY.md).
 
 ## Continuous integration
 

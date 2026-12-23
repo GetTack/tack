@@ -43,6 +43,8 @@ const (
 
 // Événements de notification (valeurs de notify.on et channels[].on).
 const (
+	// EventPush annonce un nouveau commit vu par tack follow.
+	EventPush           = "push"
 	EventStarted        = "started"
 	EventSucceeded      = "succeeded"
 	EventFailed         = "failed"
@@ -52,9 +54,9 @@ const (
 )
 
 // Events liste tous les événements ; DefaultEvents, ceux notifiés quand
-// notify.on est absent (started est désactivé par défaut).
+// notify.on est absent (push et started sont désactivés par défaut).
 var (
-	Events        = []string{EventStarted, EventSucceeded, EventFailed, EventRolledBack, EventRollbackFailed, EventAborted}
+	Events        = []string{EventPush, EventStarted, EventSucceeded, EventFailed, EventRolledBack, EventRollbackFailed, EventAborted}
 	DefaultEvents = []string{EventSucceeded, EventFailed, EventRolledBack, EventRollbackFailed, EventAborted}
 )
 

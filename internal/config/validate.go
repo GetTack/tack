@@ -23,7 +23,10 @@ const (
 	defaultHistoryKeep = 20
 	defaultRemote      = "origin"
 	defaultBranch      = "main"
-	defaultNtfyURL     = "https://ntfy.sh"
+	defaultGitCheck    = 10 * time.Second
+	// minGitCheck évite de se faire limiter par l'hébergeur du dépôt.
+	minGitCheck    = 10
+	defaultNtfyURL = "https://ntfy.sh"
 )
 
 var (
@@ -124,6 +127,9 @@ func (v *validator) resolveGit(g *GitSpec) {
 	}
 	if g.Branch == "" {
 		g.Branch = defaultBranch
+	}
+	if g.Check != nil && *g.Check < minGitCheck {
+		v.errorf(fieldPath{"git", "check"}, "must be at least %d (seconds)", minGitCheck)
 	}
 	if !gitRefRe.MatchString(g.Remote) {
 		v.errorf(fieldPath{"git", "remote"}, "invalid value \"%s\"", g.Remote)
