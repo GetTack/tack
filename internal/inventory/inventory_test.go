@@ -77,6 +77,9 @@ func TestCollectKeepsGoingWhenAProjectIsUnreadable(t *testing.T) {
 	if len(got["broken"].Problems) != 1 || len(got["moved"].Problems) != 1 {
 		t.Errorf("problèmes attendus : %+v, %+v", got["broken"], got["moved"])
 	}
+	if !got["moved"].Missing || got["old"].Missing || got["broken"].Missing {
+		t.Error("seul moved a disparu")
+	}
 	if p := got["old"]; p.LiveTag != "b" || p.Dir() != "" || len(p.Problems) > 0 {
 		t.Errorf("enregistrement sans chemin : %+v", p)
 	}
@@ -149,5 +152,15 @@ func TestCollectIncludesTheGivenConfig(t *testing.T) {
 	list, err := Collect(context.Background(), Sources{Root: t.TempDir(), ConfigPaths: []string{path, "/nonexistent/tack.yml"}})
 	if err != nil || len(list) != 1 || list[0].Name != "here" || list[0].Config == nil {
 		t.Errorf("projets : %+v, %v", list, err)
+	}
+}
+
+func TestMovedProjectKeepsItsHistory(t *testing.T) {
+	root, dir := t.TempDir(), t.TempDir()
+	testutil.WriteFile(t, filepath.Join(dir, "app", "tack.yml"), plain("moved"))
+	saveRecord(t, root, state.Record{ID: "1", Project: "moved", Status: state.StatusSucceeded, Tag: "a", ConfigPath: "/nonexistent/tack.yml"})
+	p := collect(t, root, dir)["moved"]
+	if p.Missing || p.LiveTag != "a" || p.Dir() != filepath.Join(dir, "app") || len(p.Problems) > 0 {
+		t.Errorf("projet déplacé : %+v", p)
 	}
 }

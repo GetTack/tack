@@ -159,6 +159,16 @@ func ParseComposePS(out []byte) ([]Container, error) {
 	}
 }
 
+// Leftovers renvoie les conteneurs qui tournent encore pour un projet Compose
+// du dossier dir, même supprimé : Compose le note sur chaque conteneur.
+func Leftovers(ctx context.Context, dir string) ([]string, error) {
+	out, err := run(ctx, "", nil, "ps", "--filter", "label=com.docker.compose.project.working_dir="+dir, "--format", "{{.Names}}")
+	if err != nil {
+		return nil, err
+	}
+	return strings.Fields(string(out)), nil
+}
+
 // Usage est la charge d'un conteneur à un instant.
 type Usage struct {
 	Name string

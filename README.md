@@ -322,6 +322,7 @@ release:
 | `tack` | opens the interface |
 | `tack deploy` | deploys the current commit, or the directory as it is without a Git repository |
 | `tack list [--scan DIR]` | projects on this server: live version, last deployment, containers of the `compose` section; `--scan` adds those never deployed |
+| `tack forget NAME [--yes]` | removes a project whose `tack.yml` no longer exists, with its history and logs (asks for confirmation) |
 | `tack plan` | simulation: source, live version, rollback target, expanded steps, checks, notifications |
 | `tack validate` | checks `tack.yml` and `env_file` |
 | `tack init` | generates a `tack.yml` (Compose template if there is a compose file). The generic template contains `REPLACE_ME` markers: tack refuses to deploy while any remain |
@@ -345,6 +346,8 @@ Options: `-f/--file`, `--pull`, `--allow-dirty`, `--wait <duration>`, `--every <
 `tack` shows every project on the server: live version, commits to deploy, containers and their usage, latest deployments and who started them. From there you can deploy (`d`), roll back (`r`), stop a project (`x`) and read the logs (`l`); `?` lists the keys. It needs a terminal of at least 80 × 24.
 
 Deploying always goes through the plan, then a confirmation. The deployment runs separately: quitting the interface or losing the SSH connection does not stop it. `s` looks for projects never deployed in a directory.
+
+If the `tack.yml` of a project no longer exists, the interface shows **PROJECT NOT FOUND**, with the containers it left running. `x` removes it from the list, after a confirmation, with its history and logs; `tack forget NAME` does the same. This stops nothing and keeps its secrets file. If you moved the project, deploy it from its new folder instead: its history follows.
 
 The address shown is that of the door, or the ports published by Docker (`compose` section). Otherwise, tack only knows the address of the last check, and shows it as "tested on".
 

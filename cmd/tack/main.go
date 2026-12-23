@@ -35,6 +35,7 @@ Usage:
   tack follow                deploys each new commit of git.branch, until stopped
   tack rollback [id|sha]     goes back to a version that was deployed successfully
   tack down                  stops what the project deployed
+  tack forget NAME           removes a project whose tack.yml is gone, with its history
   tack list [--scan DIR]     projects on this server, with their version and containers
   tack status                live version, last deployment, lock
   tack history [-n N]        lists the deployments
@@ -65,7 +66,7 @@ Exit codes: 0 success · 1 failure · 2 rolled back · 3 rollback failed ·
 4 invalid configuration · 5 lock held · 6 interrupted · 10 internal error.
 `
 
-var commands = []string{"deploy", "list", "plan", "validate", "init", "follow", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
+var commands = []string{"deploy", "list", "forget", "plan", "validate", "init", "follow", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
 
 // valueFlags prennent une valeur dans l'argument suivant.
 var valueFlags = []string{"-f", "--file", "-file", "--wait", "-wait", "--every", "-every", "-n", "--n", "--scan", "-scan"}
@@ -89,6 +90,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdFollow(rest, stdout, stderr)
 	case "list":
 		return cmdList(rest, stdout, stderr)
+	case "forget":
+		return cmdForget(rest, stdout, stderr)
 	case "plan":
 		return cmdPlan(rest, stdout, stderr)
 	case "validate":

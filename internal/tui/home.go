@@ -29,8 +29,16 @@ func (m *model) drawHome(c *canvas) {
 	}
 	c.put(0, split, "├"+strings.Repeat("─", x-1)+"┤", edge)
 	m.drawList(c, x)
-	m.drawDetail(c, p, x, split)
+	if p.Missing {
+		m.drawMissing(c, p, x, split)
+	} else {
+		m.drawDetail(c, p, x, split)
+	}
 	m.drawLower(c, p, x, split)
+	if p.Missing {
+		drawKeys(c, hint{"↑↓", "choose"}, hint{"x", "remove"}, hint{"↵", "open"}, hint{"←→", "bottom view"}, hint{"?", "help"}, hint{"q", "quit"}, hint{"s", "find"})
+		return
+	}
 	drawKeys(c, hint{"↑↓", "choose"}, hint{"↵", "open"}, hint{"←→", "bottom view"}, hint{"d", "deploy"}, hint{"?", "help"}, hint{"q", "quit"}, hint{"s", "find"})
 }
 
@@ -66,6 +74,9 @@ func (m *model) drawList(c *canvas, x int) {
 			c.right(y, shortTag(p.LiveTag), blue)
 		}
 		text, ts := projectSummary(p)
+		if p.Missing {
+			ts = bad
+		}
 		c.put(x+4, y+1, cut(text, c.w-x-6), ts)
 	}
 	if hidden := len(m.projects) - end; hidden > 0 {
@@ -77,6 +88,8 @@ func (m *model) projectSign(p *inventory.Project) (string, style) {
 	switch short, _ := problem(p); {
 	case p.Last != nil && p.Last.Running():
 		return m.spin(), blue
+	case p.Missing:
+		return "✗", bad
 	case short != "":
 		return "!", warn
 	case p.LiveTag != "":
@@ -115,6 +128,8 @@ func projectSummary(p *inventory.Project) (string, style) {
 // tout va bien.
 func problem(p *inventory.Project) (short, long string) {
 	switch {
+	case p.Missing:
+		return "PROJECT NOT FOUND", p.ConfigPath + " no longer exists. Press x to remove the project from tack."
 	case len(p.Problems) > 0:
 		// Le chemin complet est déjà affiché : place au message.
 		return "needs a look", strings.ReplaceAll(p.Problems[0], p.ConfigPath, filepath.Base(p.ConfigPath))

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"sort"
@@ -250,6 +251,42 @@ func (s *Store) Delete(id string) error {
 		}
 	}
 	return nil
+}
+
+// ConfigPath renvoie le dernier chemin connu de tack.yml, "" si aucun
+// enregistrement ne l'a noté.
+func ConfigPath(records []*Record) string {
+	for _, r := range records {
+		if r.ConfigPath != "" {
+			return r.ConfigPath
+		}
+	}
+	return ""
+}
+
+// Forget supprime tout l'historique du projet. Il refuse tant qu'un
+// déploiement, un suivi ou la porte s'en sert.
+func (s *Store) Forget() error {
+	lock, err := s.TryLock()
+	if err != nil {
+		return err
+	}
+	// Windows ne supprime pas un fichier ouvert : le verrou est rendu avant.
+	if err := lock.Release(); err != nil {
+		return err
+	}
+	followed, err := s.FollowStatus()
+	if err != nil {
+		return err
+	}
+	if followed != nil {
+		return fmt.Errorf("tack follow still runs for this project (pid %d): stop it first", followed.PID)
+	}
+	if conn, err := net.DialTimeout("unix", s.DoorSocket(), time.Second); err == nil {
+		_ = conn.Close()
+		return errors.New("tack door still runs for this project: stop it first")
+	}
+	return os.RemoveAll(s.dir)
 }
 
 // RecoverOrphans marque ABORTED (process_lost) tout enregistrement resté

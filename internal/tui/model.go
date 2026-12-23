@@ -43,6 +43,7 @@ const (
 	screenDeploy
 	screenRollback
 	screenDown
+	screenForget
 	screenLogs
 	screenStats
 )
@@ -134,6 +135,10 @@ type model struct {
 	launchErr error
 	// confirmStop indique que l'interruption attend une confirmation.
 	confirmStop bool
+	// forgetting indique qu'un projet est en cours de retrait ; forgetError dit
+	// pourquoi le dernier essai a échoué.
+	forgetting  bool
+	forgetError string
 
 	logIndex int
 	log      openLog
@@ -257,6 +262,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case usageMsg:
 		m.setUsage(msg)
+	case forgetMsg:
+		return m, m.setForgotten(msg)
 	case runDoneMsg:
 		msg.run.done = true
 		m.confirmStop = false
@@ -298,6 +305,8 @@ func (m *model) draw() *canvas {
 		m.drawRollback(c)
 	case m.screen == screenDown:
 		m.drawDown(c)
+	case m.screen == screenForget:
+		m.drawForget(c)
 	case m.screen == screenLogs:
 		m.drawLogs(c)
 	case m.screen == screenStats:

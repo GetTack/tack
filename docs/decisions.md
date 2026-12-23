@@ -111,6 +111,11 @@ This document lists the points where the implementation clarifies or changes the
 72. **`tack follow` holds its own lock**, separate from the deployments': two of them could deploy the same commit twice. The file also says what blocks it, so that the interface can show it without reading the journal.
 73. **`push` is off by default**: with it, every deployment sends two messages.
 
+## Projects that are gone
+
+74. **tack never forgets a project by itself**: a missing directory may be a disk not mounted, and its history is what makes a rollback possible. It says so and offers to remove it. `tack forget` refuses while `tack.yml` exists.
+75. **It lists the containers left running** through the label Compose puts on them, but does not stop them: without `tack.yml`, nothing says how.
+
 ## Open question
 
 - **Rollback from a git worktree** at the target SHA, so that the rollback uses the compose files of the old version. Outside the MVP. To be brought forward if the compose files change often.

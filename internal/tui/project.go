@@ -57,7 +57,7 @@ func (m *model) drawProject(c *canvas) {
 		c.put(2, y, "Not live yet", dim)
 		drawCommits(c, p, y+1, c.h-3-y, c.w-2)
 	}
-	drawKeys(c, hint{"d", "deploy"}, hint{"r", "roll back"}, hint{"↵", "log"}, hint{"s", "stats"}, hint{"x", "stop"}, hint{"Esc", "projects"}, hint{"?", "help"})
+	drawKeys(c, hint{"d", "deploy"}, hint{"r", "roll back"}, hint{"↵", "log"}, hint{"s", "stats"}, hint{"x", stopLabel(p)}, hint{"Esc", "projects"}, hint{"?", "help"})
 }
 
 // drawRecord écrit un déploiement sur la ligne y.
@@ -178,4 +178,11 @@ func rollbackSteps(p *inventory.Project, tag string) []string {
 		lines[2] += ", then stops the other one"
 	}
 	return lines
+}
+
+func stopLabel(p *inventory.Project) string {
+	if p.Missing {
+		return "remove"
+	}
+	return "stop"
 }

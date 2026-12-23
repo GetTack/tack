@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -68,6 +69,10 @@ type Project struct {
 	// Containers est nil si le projet n'utilise pas la section compose, ou si
 	// leur état n'a pas pu être lu.
 	Containers *Containers
+	// Missing indique que ConfigPath n'existe plus : projet supprimé ou déplacé.
+	Missing bool
+	// Leftovers liste les conteneurs qu'un projet disparu a laissés.
+	Leftovers []string
 	// Problems explique ce qui n'a pas pu être lu.
 	Problems []string
 }
@@ -138,11 +143,10 @@ func fromHistory(root, name string) *Project {
 		return p
 	}
 	p.SetRecords(records)
-	for _, r := range records {
-		if r.ConfigPath != "" {
-			p.ConfigPath = r.ConfigPath
-			break
-		}
+	p.ConfigPath = state.ConfigPath(records)
+	if p.ConfigPath != "" {
+		_, err := os.Stat(p.ConfigPath)
+		p.Missing = errors.Is(err, fs.ErrNotExist)
 	}
 	return p
 }
@@ -165,8 +169,9 @@ func merge(known, found []*Project) []*Project {
 		switch {
 		case i < 0:
 			known = append(known, f)
-		case known[i].ConfigPath == "":
-			known[i].ConfigPath = f.ConfigPath
+		case known[i].ConfigPath == "", known[i].Missing:
+			// Sans chemin connu, ou déplacé : c'est le même projet.
+			known[i].ConfigPath, known[i].Missing = f.ConfigPath, false
 		case known[i].ConfigPath != f.ConfigPath:
 			known[i].problemf("%s has the same name: both would share the same history", f.ConfigPath)
 		}
@@ -194,6 +199,10 @@ func inspectAll(ctx context.Context, root string, projects []*Project) {
 
 // inspect lit tack.yml, puis l'état du dépôt, de la porte et des conteneurs.
 func (p *Project) inspect(ctx context.Context, root string) {
+	if p.Missing {
+		p.inspectMissing(ctx)
+		return
+	}
 	cfg, _, err := config.Load(p.ConfigPath, config.Options{SkipDocker: true})
 	if err != nil {
 		p.problemf("%v", err)
@@ -224,6 +233,18 @@ func (p *Project) inspect(ctx context.Context, root string) {
 		if Healthy(c) {
 			p.Containers.Running++
 		}
+	}
+}
+
+// inspectMissing cherche ce qu'un projet disparu a laissé tourner. Sans Docker,
+// il n'y a pas de conteneur à trouver : l'erreur n'apprendrait rien.
+func (p *Project) inspectMissing(ctx context.Context) {
+	p.problemf("project not found: %s no longer exists (to remove it: tack forget %s)", p.ConfigPath, p.Name)
+	ctx, cancel := context.WithTimeout(ctx, inspectTimeout)
+	defer cancel()
+	p.Leftovers, _ = docker.Leftovers(ctx, p.Dir())
+	if len(p.Leftovers) > 0 {
+		p.problemf("still running: %s", strings.Join(p.Leftovers, ", "))
 	}
 }
 
