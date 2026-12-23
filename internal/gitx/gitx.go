@@ -30,7 +30,9 @@ func (s Source) ShortSHA() string { return s.SHA[:min(7, len(s.SHA))] }
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	// Sans terminal (CI, SSH), git ne doit jamais attendre un mot de passe.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	// Messages en anglais : tack en reconnaît certains, et une traduction perd
+	// ses accents quand la locale du compte n'est pas en UTF-8.
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C.UTF-8", "LANGUAGE=")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -59,11 +61,22 @@ func (e *Error) Error() string {
 	return msg
 }
 
+// explainNoRepository dit quoi faire quand Git ne lit pas dir.
+func explainNoRepository(dir string, err error) error {
+	switch {
+	case strings.Contains(err.Error(), "not a git repository"):
+		return fmt.Errorf("%s n'est pas un dépôt Git, or tack déploie un commit : lancez-y git init, git add puis git commit", dir)
+	case strings.Contains(err.Error(), "dubious ownership"):
+		return fmt.Errorf("%s appartient à un autre compte et Git refuse de le lire : utilisez ce compte, ou git config --global --add safe.directory %s", dir, dir)
+	}
+	return fmt.Errorf("dépôt Git de %s illisible : %w", dir, err)
+}
+
 // Inspect lit le commit courant, la branche et l'état de l'arbre de dir.
 func Inspect(ctx context.Context, dir string) (Source, error) {
 	var src Source
 	if _, err := git(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
-		return src, fmt.Errorf("%s n'est pas dans un dépôt Git (%v) : tack déploie un commit, initialisez le dépôt avec git init", dir, err)
+		return src, explainNoRepository(dir, err)
 	}
 	sha, err := git(ctx, dir, "rev-parse", "--verify", "HEAD")
 	if err != nil {

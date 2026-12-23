@@ -399,6 +399,22 @@ func TestInvalidConfigShowsTheReason(t *testing.T) {
 	}
 }
 
+func TestFolderWithoutGitSaysWhatToDo(t *testing.T) {
+	f := open(t, "")
+	dir := t.TempDir()
+	testutil.WriteFile(t, filepath.Join(dir, "tack.yml"), strings.Replace(releaseConfig, "shop", "neuf", 1))
+	f.extra = []string{filepath.Join(dir, "tack.yml")}
+	f.reload()
+	f.press("g")
+	f.expect("aucune version en ligne", "dépôt")
+	f.press("d")
+	f.expect("Rien à déployer pour l'instant", "n'est pas un dépôt Git", "git commit")
+	f.press("enter")
+	if f.screen != screenPlan || len(f.runs) != 0 {
+		t.Error("rien ne doit être lancé sans commit à déployer")
+	}
+}
+
 func TestForgedAuthorIsShown(t *testing.T) {
 	r := &state.Record{Origin: state.OriginCI, TriggeredBy: "deploy"}
 	c := newCanvas(40, 1)

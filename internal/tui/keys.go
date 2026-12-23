@@ -3,6 +3,7 @@ package tui
 import (
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -176,6 +177,8 @@ func (m *model) pressAction(k string) tea.Cmd {
 			return nil
 		}
 		m.withPull = p.Config.Git.Pull
+		// Le plan doit décrire le dépôt de maintenant.
+		m.inventoryAt = time.Time{}
 		return m.show(screenPlan)
 	case "r":
 		if p.Last == nil || p.Last.Running() || p.Config == nil {
@@ -205,6 +208,9 @@ func (m *model) openLogs(index int) tea.Cmd {
 func (m *model) pressPlan(k string) tea.Cmd {
 	switch k {
 	case "enter":
+		if m.current().SourceErr != nil {
+			return nil
+		}
 		args := []string{"deploy", "-f", m.current().ConfigPath}
 		if m.withPull {
 			args = append(args, "--pull")

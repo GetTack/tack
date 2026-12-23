@@ -21,18 +21,19 @@ func (m *model) drawPlan(c *canvas) {
 		drawKeys(c, hint{"Échap", "retour"})
 		return
 	}
+	if p.SourceErr != nil {
+		c.put(2, 2, "Rien à déployer pour l'instant", bold)
+		c.putWrapped(2, 4, c.w-4, c.h-8, "! "+p.SourceErr.Error(), warn)
+		drawKeys(c, hint{"Échap", "retour"})
+		return
+	}
 	pv := engine.NewPreview(p.Config, p.Records, p.Source.ShortSHA())
 	x := 2
 	if pv.LiveTag != "" {
 		x = c.put(x, 2, pv.LiveTag, plain)
 		x = c.put(x, 2, "  ──▶  ", blue)
 	}
-	switch {
-	case p.SourceErr != nil:
-		c.put(x, 2, cut("Git : "+p.SourceErr.Error(), c.w-x-2), warn)
-	default:
-		c.put(x, 2, p.Source.ShortSHA(), bold)
-	}
+	c.put(x, 2, p.Source.ShortSHA(), bold)
 	c.put(2, 3, cut(m.sourceSummary(p), c.w-4), dim)
 	c.right(2, cutPath(p.ConfigPath, c.w-40), dim)
 	y := 5
@@ -221,8 +222,9 @@ func (m *model) drawLaunching(c *canvas) {
 	default:
 		c.put(2, 2, "tack n'a pas démarré le déploiement", bad)
 		lines := strings.Split(strings.TrimSpace(run.console()), "\n")
-		for i, line := range lines[max(0, len(lines)-(c.h-8)):] {
-			c.put(2, 4+i, cut(line, c.w-4), plain)
+		y := 4
+		for _, line := range lines[max(0, len(lines)-(c.h-8)):] {
+			y = c.putWrapped(2, y, c.w-4, max(1, c.h-3-y), line, plain)
 		}
 	}
 	m.drawDeployKeys(c)

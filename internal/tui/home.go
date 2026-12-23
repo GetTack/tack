@@ -144,7 +144,11 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 		}
 		if p.Config != nil {
 			c.put(2, y, "tack.yml est valide, aucune version en ligne.", plain)
-			c.put(2, y+1, "d pour voir le plan et déployer.", dim)
+			if p.SourceErr != nil {
+				c.putWrapped(2, y+2, x-4, 4, "! "+p.SourceErr.Error(), warn)
+			} else {
+				c.put(2, y+1, "d pour voir le plan et déployer.", dim)
+			}
 		}
 		return
 	}
@@ -162,7 +166,7 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 	switch {
 	case y >= bottom:
 	case p.SourceErr != nil:
-		c.put(2, y, cut("Git : "+p.SourceErr.Error(), x-4), dim)
+		c.putWrapped(2, y, x-4, bottom-y, "! "+p.SourceErr.Error(), warn)
 	case p.AheadTotal == 0:
 		c.put(2, y, "tout est en ligne", dim)
 	default:

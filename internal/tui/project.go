@@ -41,7 +41,7 @@ func (m *model) drawProject(c *canvas) {
 	y += len(shown) + 1
 	switch {
 	case p.SourceErr != nil:
-		c.put(2, y, cut("Git : "+p.SourceErr.Error(), c.w-4), dim)
+		c.putWrapped(2, y, c.w-4, max(1, c.h-3-y), "! "+p.SourceErr.Error(), warn)
 	case p.LiveTag == "":
 	case p.AheadTotal == 0:
 		c.put(2, y, "Tout est en ligne", dim)
