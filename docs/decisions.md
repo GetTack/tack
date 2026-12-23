@@ -91,6 +91,14 @@ This document lists the points where the implementation clarifies or changes the
 61. **PowerShell 5.1 on Windows**, because it is always there: `sh` would have required Git Bash. It does not stop when a program fails, so tack adds a check after each statement that runs one (`internal/runner/step.ps1`). The syntax tree is used, not the text: conditions and `try` keep their meaning, as with `set -e`.
 62. **Interrupting on Windows**: `Ctrl+C` cannot be sent to a process that has its own console. Each deployment waits for a named event carrying its process number, and the interface triggers it. Steps are stopped through a job object, at once: there is no `SIGTERM`.
 
+## Following a branch
+
+63. **`tack follow` asks the remote** instead of receiving a webhook: no port to open, no secret to share, and it works with any Git host. The cost is a delay of `--every` at most. It is not called `watch`, which already names the watch of a release.
+64. **A commit is tried once.** The history says so: a `deploy` record with its SHA, whatever its status. A failure therefore does not loop, and a manual rollback is not undone.
+65. **It pauses after a `down` and after `ROLLBACK_FAILED`**: a stop is a choice, and an uncertain production needs someone.
+66. **It updates the repository itself**, holding the lock, then runs `tack deploy`: `tack deploy --pull` refuses an invalid `tack.yml` before pulling, so it could never fetch the commit that repairs it.
+67. **Each deployment is a separate process**, as from the interface: stopping the service does not interrupt it, the interface can interrupt it without stopping the service, and it uses the version installed by the last `tack update`.
+
 ## Open question
 
 - **Rollback from a git worktree** at the target SHA, so that the rollback uses the compose files of the old version. Outside the MVP. To be brought forward if the compose files change often.

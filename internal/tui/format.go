@@ -118,7 +118,7 @@ func outcome(r *state.Record) (sign, word string, s style) {
 	return "◌", "running", blue
 }
 
-// putAuthor écrit qui a lancé r. La couleur, le @ et la mention (ci) disent
+// putAuthor écrit qui a lancé r. La couleur, le @ et la mention (ci) ou (follow) disent
 // la même chose ; un auteur que le fichier contredit est en rouge.
 func putAuthor(c *canvas, x, y, room int, r *state.Record) int {
 	if writer := r.UnexpectedWriter(); writer != "" {
@@ -128,7 +128,7 @@ func putAuthor(c *canvas, x, y, room int, r *state.Record) int {
 	switch r.Origin {
 	case "":
 		s = dim
-	case state.OriginCI:
+	case state.OriginCI, state.OriginFollow:
 		s = violet
 	}
 	return c.put(x, y, cut(r.Author(), room), s)

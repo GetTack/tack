@@ -173,10 +173,10 @@ func Pull(ctx context.Context, dir, remote, branch string) (bool, error) {
 		if current == "" {
 			current = "detached HEAD"
 		}
-		return false, fmt.Errorf("--pull: the current branch is \"%s\", git.branch expects \"%s\": git switch %s", current, branch, branch)
+		return false, fmt.Errorf("the current branch is \"%s\", git.branch expects \"%s\": git switch %s", current, branch, branch)
 	}
 	if _, err := git(ctx, dir, "fetch", "--quiet", remote, "refs/heads/"+branch); err != nil {
-		return false, fmt.Errorf("--pull: cannot fetch %s/%s: %w", remote, branch, err)
+		return false, fmt.Errorf("cannot fetch %s/%s: %w", remote, branch, err)
 	}
 	fetched, err := git(ctx, dir, "rev-parse", "--verify", "FETCH_HEAD")
 	if err != nil {
@@ -190,12 +190,31 @@ func Pull(ctx context.Context, dir, remote, branch string) (bool, error) {
 			// Le dépôt local est en avance sur le distant : rien à récupérer.
 			return false, nil
 		}
-		return false, fmt.Errorf("--pull: %s and %s/%s have diverged, nothing was changed: reconcile the repository by hand", branch, remote, branch)
+		return false, fmt.Errorf("%s and %s/%s have diverged, nothing was changed: reconcile the repository by hand", branch, remote, branch)
 	}
 	if _, err := git(ctx, dir, "merge", "--ff-only", "--quiet", fetched); err != nil {
-		return false, fmt.Errorf("--pull: cannot fast-forward: %w", err)
+		return false, fmt.Errorf("cannot fast-forward: %w", err)
 	}
 	return true, nil
+}
+
+// RemoteHead renvoie le dernier commit de branch sur remote, sans rien
+// modifier dans dir.
+func RemoteHead(ctx context.Context, dir, remote, branch string) (string, error) {
+	out, err := git(ctx, dir, "ls-remote", "--quiet", remote, "refs/heads/"+branch)
+	if err != nil {
+		return "", fmt.Errorf("cannot read %s/%s: %w", remote, branch, err)
+	}
+	if out == "" {
+		return "", fmt.Errorf("%s has no branch %s", remote, branch)
+	}
+	sha, _, _ := strings.Cut(out, "\t")
+	return sha, nil
+}
+
+// Contains indique si HEAD contient déjà le commit sha.
+func Contains(ctx context.Context, dir, sha string) bool {
+	return isAncestor(ctx, dir, sha, "HEAD")
 }
 
 func isAncestor(ctx context.Context, dir, ancestor, descendant string) bool {

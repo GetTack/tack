@@ -32,6 +32,7 @@ Usage:
   tack plan                  simulates the deployment, without running anything
   tack validate              checks tack.yml and env_file
   tack init                  generates a tack.yml
+  tack follow [--every 1m]   deploys each new commit of git.branch, until stopped
   tack rollback [id|sha]     goes back to a version that was deployed successfully
   tack down                  stops what the project deployed
   tack list [--scan DIR]     projects on this server, with their version and containers
@@ -49,8 +50,9 @@ Options:
   --pull               fetch + merge --ff-only of git.branch before deploying
   --allow-dirty        accepts modified tracked files
   --wait DURATION      waits for the lock to be released (e.g. 5m)
+  --every DURATION     time between two looks at the branch (follow, default: 1m)
   --no-notify          sends no notification
-  --allow-root         runs as root (or administrator) without waiting; required for door
+  --allow-root         runs as root (or administrator) without waiting; required for door and follow
   -v                   prints all command output (default in CI)
   -y, --yes            does not ask for confirmation
   -n N                 number of deployments listed (history)
@@ -60,10 +62,10 @@ Exit codes: 0 success · 1 failure · 2 rolled back · 3 rollback failed ·
 4 invalid configuration · 5 lock held · 6 interrupted · 10 internal error.
 `
 
-var commands = []string{"deploy", "list", "plan", "validate", "init", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
+var commands = []string{"deploy", "list", "plan", "validate", "init", "follow", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
 
 // valueFlags prennent une valeur dans l'argument suivant.
-var valueFlags = []string{"-f", "--file", "-file", "--wait", "-wait", "-n", "--n", "--scan", "-scan"}
+var valueFlags = []string{"-f", "--file", "-file", "--wait", "-wait", "--every", "-every", "-n", "--n", "--scan", "-scan"}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -80,6 +82,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdNone(rest, open, stdout, stderr)
 	case "deploy":
 		return cmdDeploy(rest, stdout, stderr)
+	case "follow":
+		return cmdFollow(rest, stdout, stderr)
 	case "list":
 		return cmdList(rest, stdout, stderr)
 	case "plan":
