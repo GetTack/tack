@@ -30,7 +30,7 @@ Les binaires sont construits et publiés par GoReleaser (`.goreleaser.yaml`) qua
    ```
 
 3. Le workflow lance les tests, construit les binaires linux/amd64 et linux/arm64, signe `SHA256SUMS`, publie la version et vérifie la signature publiée.
-4. Publiez `install.sh` et sa signature sur `tack.naosis.me` :
+4. Signez `install.sh`, puis publiez les deux fichiers à la racine de `tack.naosis.me`, à côté du site (dépôt `gettack/site`) :
 
    ```sh
    minisign -S -s tack.key -m install.sh      # produit install.sh.minisig
