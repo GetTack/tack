@@ -17,13 +17,14 @@ func NotifyTest(opts Options) int {
 		s.con.printf("✗ no channel in notify.channels\n")
 		return ExitFailed
 	}
-	// Hors déploiement, seule TACK_NAME a une valeur ; les autres variables
-	// intégrées sont vides.
+	// Hors déploiement, seules TACK_NAME et TACK_ENV_FILE ont une valeur ; les
+	// autres variables intégrées sont vides.
 	known := map[string]string{}
 	for _, name := range config.BuiltinVars {
 		known[name] = ""
 	}
 	known[config.VarName] = s.proj.Name
+	known[config.VarEnvFile] = s.proj.EnvFile
 	v := baseVars(s.proj).with(known)
 	d, err := notify.New(s.proj.Notify, v.lookup, s.mask)
 	if err != nil {

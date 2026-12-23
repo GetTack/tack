@@ -114,14 +114,17 @@ func (v *validator) checkDocker(p *Project) {
 		v.errorf(where, "%v", err)
 		return
 	}
-	if p.Compose == nil || p.Compose.File == "" {
+	// Sans les secrets, Docker signalerait des variables absentes : une fausse
+	// piste, le fichier de secrets étant déjà en erreur.
+	if p.Compose == nil || p.Compose.File == "" || v.envFileFailed {
 		return
 	}
 	v.checkComposeFile(ctx, p)
 }
 
 // ComposeEnv renvoie l'environnement pour lire le fichier compose hors d'un
-// déploiement : les variables intégrées autres que TACK_TAG y sont factices.
+// déploiement : les variables intégrées y sont factices, sauf TACK_TAG et
+// TACK_ENV_FILE.
 func (p *Project) ComposeEnv(tag string) []string {
 	env := os.Environ()
 	for name, value := range p.Env {
@@ -130,14 +133,27 @@ func (p *Project) ComposeEnv(tag string) []string {
 	for _, name := range BuiltinVars {
 		env = append(env, name+"=tack")
 	}
-	return append(env, VarTag+"="+tag)
+	return append(env, VarTag+"="+tag, VarEnvFile+"="+p.EnvFile)
+}
+
+// ExplainCompose ajoute à une variable absente du fichier compose d'où tack
+// lit les secrets : le fichier compose peut en nommer un autre.
+func (p *Project) ExplainCompose(err error) error {
+	switch {
+	case !strings.Contains(err.Error(), "required variable"):
+		return err
+	case p.EnvFile == "":
+		return fmt.Errorf("%w (tack.yml has no env_file)", err)
+	default:
+		return fmt.Errorf("%w (%s reads its secrets from %s)", err, p.EnvFileFrom, p.EnvFile)
+	}
 }
 
 func (v *validator) checkComposeFile(ctx context.Context, p *Project) {
 	c := p.Compose
 	cfg, err := docker.ComposeConfig(ctx, p.Dir, c.File, p.ComposeEnv(tagSentinel))
 	if err != nil {
-		v.errorf(fieldPath{"compose", "file"}, "%v", err)
+		v.errorf(fieldPath{"compose", "file"}, "%v", p.ExplainCompose(err))
 		return
 	}
 	file := filepath.Base(c.File)

@@ -26,6 +26,7 @@ As root, tack warns and waits 5 seconds before deploying, long enough to cancel;
 ### Secrets
 
 - Secrets go into `env_file`, outside the repository, with mode `0600` or `0640` (`root:tack`). tack refuses an `env_file` readable by everyone (on Windows: by `Everyone`, `Authenticated Users` or `Users`). It warns if the file is in the repository without being ignored by Git.
+- `tack.local.yml` can only set `env_file`, never a step or a check. Protect it like `tack.yml`: whoever can write it chooses the secrets of the next deployment.
 - On Windows, each step is written to a temporary file of the account while it runs. A secret read with `$env:NAME` is not in it.
 - In `tack.yml`, refer to them with `${VARIABLE}`. tack warns when a notification URL or token is hard-coded.
 - Any value of `env_file` of at least 6 characters is replaced with `***` in the console, the logs, the history and the notifications. **This is a last line of defence**: an encoded (base64, URL-encoded), split or transformed value is not recognised. Do not print secrets in your steps.

@@ -36,16 +36,30 @@ var (
 
 // validator accumule les erreurs et avertissements pendant la résolution.
 type validator struct {
-	path     string // tack.yml, chemin absolu
-	dir      string
-	root     *yaml.Node
-	opts     Options
-	env      map[string]string // contenu de env_file
-	errors   []Issue
-	warnings []Issue
+	path      string // tack.yml, chemin absolu
+	dir       string
+	root      *yaml.Node
+	opts      Options
+	env       map[string]string // contenu de env_file
+	envSource envSource
+	// envFileFailed évite les erreurs qui découlent d'un env_file illisible.
+	envFileFailed bool
+	errors        []Issue
+	warnings      []Issue
 	// slotVars liste les variables de release disponibles dans le check en
 	// cours de validation.
 	slotVars []string
+}
+
+// envSource est le fichier qui donne env_file : tack.yml ou tack.local.yml.
+type envSource struct {
+	file string // tel qu'affiché
+	root *yaml.Node
+}
+
+func (s envSource) issue(format string, args ...any) Issue {
+	p := fieldPath{"env_file"}
+	return Issue{File: s.file, Line: lineOf(s.root, p), Path: p.String(), Msg: fmt.Sprintf(format, args...)}
 }
 
 func (v *validator) errorf(p fieldPath, format string, args ...any) {
@@ -82,6 +96,7 @@ func (v *validator) resolve(f *File) *Project {
 		p.HistoryKeep = *f.History.Keep
 	}
 	p.EnvFile, p.Env = v.readEnvFile(f.EnvFile)
+	p.EnvFileFrom = filepath.Base(v.envSource.file)
 	v.env = p.Env
 
 	p.Compose = v.compose(f.Compose)
@@ -122,17 +137,17 @@ func (v *validator) readEnvFile(path string) (string, map[string]string) {
 	if path == "" {
 		return "", map[string]string{}
 	}
-	p := fieldPath{"env_file"}
 	env, err := ReadEnvFile(path)
 	if err != nil {
-		v.errorf(p, "%v", err)
+		v.errors = append(v.errors, v.envSource.issue("%v", err))
+		v.envFileFailed = true
 		return path, map[string]string{}
 	}
 	if rel, err := filepath.Rel(v.dir, path); err == nil && !strings.HasPrefix(rel, "..") {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if ignored, ok := gitx.IsIgnored(ctx, v.dir, path); ok && !ignored {
-			v.warnf(p, "%s is in the project and not ignored by Git: add %s to .gitignore, or move it to %s", path, filepath.ToSlash(rel), paths.SecretsDir())
+			v.warnings = append(v.warnings, v.envSource.issue("%s is in the project and not ignored by Git: add %s to .gitignore, or move it to %s", path, filepath.ToSlash(rel), paths.SecretsDir()))
 		}
 	}
 	return path, env

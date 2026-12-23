@@ -163,7 +163,7 @@ func TestLocalChangesAreNeverOverwritten(t *testing.T) {
 		x := newFixture(t)
 		x.push(map[string]string{"a": "1"})
 		testutil.WriteFile(t, x.ConfigPath, validYML+"# local\n")
-		x.expect(0, "are modified")
+		x.expect(0, "tack.yml")
 	})
 	t.Run("commit non poussé", func(t *testing.T) {
 		x := newFixture(t)

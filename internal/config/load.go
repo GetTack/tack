@@ -41,7 +41,16 @@ func Load(path string, opts Options) (*Project, []Issue, error) {
 	if len(issues) > 0 {
 		return nil, nil, &ValidationError{File: path, Issues: issues}
 	}
+	local, localRoot, err := readLocal(path)
+	if err != nil {
+		return nil, nil, err
+	}
 	v := &validator{path: abs, dir: filepath.Dir(abs), root: root, opts: opts}
+	v.envSource = envSource{file: path, root: root}
+	if local != nil {
+		file.EnvFile = local.EnvFile
+		v.envSource = envSource{file: LocalPath(path), root: localRoot}
+	}
 	project := v.resolve(file)
 	if len(v.errors) > 0 {
 		return nil, v.warnings, &ValidationError{File: path, Issues: v.errors}
@@ -67,22 +76,27 @@ func ReadName(path string) (string, error) {
 	return file.Name, nil
 }
 
-// decode lit le YAML deux fois : en arbre de nœuds, pour retrouver les
-// lignes des erreurs de validation, et dans File en mode strict, où toute
-// clé inconnue est refusée.
 func decode(data []byte) (*File, *yaml.Node, []Issue) {
+	var file File
+	root, issues := decodeInto(data, &file)
+	return &file, root, issues
+}
+
+// decodeInto lit le YAML deux fois : en arbre de nœuds, pour retrouver les
+// lignes des erreurs de validation, et dans target en mode strict, où toute
+// clé inconnue est refusée.
+func decodeInto(data []byte, target any) (*yaml.Node, []Issue) {
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
-		return nil, nil, decodeIssues(err)
+		return nil, decodeIssues(err)
 	}
 	if root.Kind == 0 {
-		return nil, nil, []Issue{{Msg: "empty file"}}
+		return nil, []Issue{{Msg: "empty file"}}
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
-	var file File
-	if err := dec.Decode(&file); err != nil {
-		return nil, nil, decodeIssues(err)
+	if err := dec.Decode(target); err != nil {
+		return nil, decodeIssues(err)
 	}
-	return &file, &root, nil
+	return &root, nil
 }

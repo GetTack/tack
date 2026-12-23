@@ -43,6 +43,10 @@ func (m *model) drawPlan(c *canvas) {
 	c.put(2, 3, cut(m.sourceSummary(p), c.w-4), dim)
 	c.right(2, cutPath(p.ConfigPath, c.w-40), dim)
 	y := 5
+	if p.Config.EnvFile != "" {
+		c.put(2, 4, cut("secrets from "+p.Config.EnvFile+", set in "+p.Config.EnvFileFrom, c.w-4), dim)
+		y++
+	}
 	if p.AheadTotal > 0 {
 		room := max(1, min(4, c.h-24))
 		drawCommits(c, p, y, room, c.w-2)
@@ -73,8 +77,8 @@ func (m *model) drawPlan(c *canvas) {
 	switch names := irreversible(pv.Steps); {
 	case p.Source.SHA == "" && p.Config.Git.Pull:
 		c.put(2, y, "! git.pull needs a Git repository: tack will refuse to deploy", warn)
-	case p.Source.Dirty:
-		c.put(2, y, cut("! tracked files are modified: tack will refuse to deploy", c.w-4), warn)
+	case p.Source.Dirty():
+		c.put(2, y, cut("! tack will refuse to deploy, files modified since the last commit: "+strings.Join(p.Source.Modified, ", "), c.w-4), warn)
 	case len(names) > 0:
 		c.put(2, y, cut("! not undone by a rollback: "+strings.Join(names, ", "), c.w-4), warn)
 	}

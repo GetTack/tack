@@ -23,8 +23,30 @@ type Source struct {
 	SHA string
 	// Branch est la branche courante, "" si HEAD est détachée.
 	Branch string
-	// Dirty signale des modifications non commitées de fichiers suivis.
-	Dirty bool
+	// Modified liste les fichiers suivis dont les modifications ne sont pas
+	// commitées, tels que « git status --porcelain » les décrit.
+	Modified []string
+}
+
+// maxModifiedShown borne les fichiers cités dans une erreur.
+const maxModifiedShown = 10
+
+// Dirty signale des modifications non commitées de fichiers suivis.
+func (s Source) Dirty() bool { return len(s.Modified) > 0 }
+
+// ModifiedError dit quels fichiers empêchent de déployer, puis quoi faire.
+func (s Source) ModifiedError(advice string) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "files tracked by Git are modified since commit %s:\n", s.ShortSHA())
+	for i, file := range s.Modified {
+		if i == maxModifiedShown {
+			fmt.Fprintf(&b, "    and %d more\n", len(s.Modified)-i)
+			break
+		}
+		fmt.Fprintf(&b, "    %s\n", file)
+	}
+	fmt.Fprintf(&b, "  to see the changes: git diff HEAD\n  %s", advice)
+	return errors.New(b.String())
 }
 
 // ShortSHA renvoie les 7 premiers caractères du SHA : c'est le tag déployé.
@@ -46,7 +68,8 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 		}
 		return "", fmt.Errorf("git %s: %w", args[0], err)
 	}
-	return strings.TrimSpace(string(out)), nil
+	// Le début compte : « git status --porcelain » y met une espace.
+	return strings.TrimRight(string(out), " \r\n"), nil
 }
 
 // Error est l'échec d'une commande git.
@@ -110,7 +133,12 @@ func Inspect(ctx context.Context, dir string) (Source, error) {
 	if err != nil {
 		return src, err
 	}
-	src.Dirty = status != ""
+	if status != "" {
+		for _, line := range strings.Split(status, "\n") {
+			// Deux lettres d'état et une espace précèdent le chemin.
+			src.Modified = append(src.Modified, strings.TrimRight(line[3:], "\r"))
+		}
+	}
 	return src, nil
 }
 

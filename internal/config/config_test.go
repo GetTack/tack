@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -393,6 +394,67 @@ func TestComposeRejectsMissingServiceAndHealthcheck(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "service api has no healthcheck") ||
 		!strings.Contains(err.Error(), `service "worker" is not in compose.yml`) {
 		t.Errorf("erreurs attendues sur healthcheck et service absent, obtenu : %v", err)
+	}
+}
+
+func TestLocalFileOnlyMovesTheSecrets(t *testing.T) {
+	dir := t.TempDir()
+	committed, local := filepath.Join(dir, "committed.env"), filepath.Join(dir, "local.env")
+	for path, content := range map[string]string{committed: "FROM=committed\n", local: "FROM=local\n"} {
+		testutil.WriteFile(t, path, content)
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	yml := "version: 1\nname: app\nenv_file: " + committed + "\nsteps: [{name: a, run: x}]\n"
+
+	p, _ := mustLoad(t, project(t, yml, nil))
+	if p.Env["FROM"] != "committed" || p.EnvFileFrom != "tack.yml" {
+		t.Errorf("sans fichier local : %q de %s", p.Env["FROM"], p.EnvFileFrom)
+	}
+	p, _ = mustLoad(t, project(t, yml, map[string]string{"tack.local.yml": "env_file: " + local + "\n"}))
+	if p.Env["FROM"] != "local" || p.EnvFile != local || p.EnvFileFrom != "tack.local.yml" {
+		t.Errorf("avec un fichier local : %q, %s de %s", p.Env["FROM"], p.EnvFile, p.EnvFileFrom)
+	}
+	if env := p.ComposeEnv("x"); !slices.Contains(env, "TACK_ENV_FILE="+local) {
+		t.Error("le fichier compose doit recevoir TACK_ENV_FILE")
+	}
+
+	for content, want := range map[string]string{
+		"# ici\nenv_file: /nonexistent/app.env\n": "tack.local.yml:2: env_file: /nonexistent/app.env not found",
+		"env_file: " + local + "\nsteps: []\n":    "can only set env_file",
+		"env_file:\n":                             "env_file: required",
+	} {
+		_, _, err := config.Load(project(t, yml, map[string]string{"tack.local.yml": content}), config.Options{SkipDocker: true})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q : erreur %v, attendu « %s »", content, err, want)
+		}
+	}
+}
+
+func TestMissingComposeVariableNamesTheEnvFile(t *testing.T) {
+	testutil.FakeDocker(t, testutil.ComposeVersionCase+`
+*" config --format json") echo "required variable DB_PASSWORD is missing a value" >&2; exit 1 ;;`)
+	secrets := filepath.Join(t.TempDir(), "app.env")
+	testutil.WriteFile(t, secrets, "A=1\n")
+	yml := strings.Replace(composeYML, "name: app\n", "name: app\nenv_file: "+secrets+"\n", 1)
+	path := project(t, yml, map[string]string{"compose.yml": "services: {}\n"})
+	load := func(mode os.FileMode) string {
+		t.Helper()
+		if err := os.Chmod(secrets, mode); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err := config.Load(path, config.Options{})
+		if err == nil {
+			t.Fatal("configuration acceptée")
+		}
+		return err.Error()
+	}
+	if msg := load(0o600); !strings.Contains(msg, "reads its secrets from "+secrets) {
+		t.Errorf("le fichier lu doit être nommé :\n%s", msg)
+	}
+	if msg := load(0o644); !strings.Contains(msg, "readable by everyone") || strings.Contains(msg, "DB_PASSWORD") {
+		t.Errorf("seul le fichier de secrets est en cause :\n%s", msg)
 	}
 }
 

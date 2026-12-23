@@ -213,7 +213,7 @@ func (p *Project) inspect(ctx context.Context, root string) {
 	}
 	list, err := docker.ComposePS(ctx, cfg.Dir, cfg.Compose.File, cfg.ComposeEnv(p.LiveTag), cfg.Compose.Services)
 	if err != nil {
-		p.problemf("containers: %v", err)
+		p.problemf("containers: %v", cfg.ExplainCompose(err))
 		return
 	}
 	p.Containers = &Containers{Total: len(list), List: list}

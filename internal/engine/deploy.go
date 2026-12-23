@@ -41,7 +41,7 @@ func Deploy(opts DeployOptions) int {
 	}
 	d := &deployment{session: s, steps: s.proj.Steps}
 	rec := s.newRecord(state.KindDeploy, src.SHA, src.ShortSHA(), src.Branch)
-	rec.Dirty = src.Dirty
+	rec.Dirty = src.Dirty()
 	rec.PreviousTag, _ = state.LiveVersion(history)
 	if s.proj.Release != nil {
 		d.prepareRelease(rec, history)
@@ -78,8 +78,8 @@ func (s *session) resolveSource(opts DeployOptions) (gitx.Source, int) {
 	if err != nil {
 		return fail(err)
 	}
-	if src.Dirty && !opts.AllowDirty {
-		return fail(errors.New("files tracked by Git are modified: commit them, or run again with --allow-dirty"))
+	if src.Dirty() && !opts.AllowDirty {
+		return fail(src.ModifiedError("commit them, undo them with git restore, or deploy them as they are with tack deploy --allow-dirty"))
 	}
 	if opts.Pull || s.proj.Git.Pull {
 		if src.SHA == "" {

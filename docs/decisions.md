@@ -99,6 +99,11 @@ This document lists the points where the implementation clarifies or changes the
 66. **It updates the repository itself**, holding the lock, then runs `tack deploy`: `tack deploy --pull` refuses an invalid `tack.yml` before pulling, so it could never fetch the commit that repairs it.
 67. **Each deployment is a separate process**, as from the interface: stopping the service does not interrupt it, the interface can interrupt it without stopping the service, and it uses the version installed by the last `tack update`.
 
+## Settings of one server
+
+68. **`tack.local.yml` only moves `env_file`.** The place of the secrets depends on the server, but editing `tack.yml` there blocks deployments, and ignoring such an edit would deploy steps other than those of the commit shown. Everything else therefore stays in Git.
+69. **`TACK_ENV_FILE` gives that path to the compose file**, which often names the secrets file too.
+
 ## Open question
 
 - **Rollback from a git worktree** at the target SHA, so that the rollback uses the compose files of the old version. Outside the MVP. To be brought forward if the compose files change often.

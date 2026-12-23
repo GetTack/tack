@@ -36,6 +36,9 @@ const (
 	VarBranch      = "TACK_BRANCH"
 	VarKind        = "TACK_KIND"
 	VarTriggeredBy = "TACK_TRIGGERED_BY"
+	// VarEnvFile permet au fichier compose de désigner le même fichier de
+	// secrets que tack, où qu'il soit sur ce serveur.
+	VarEnvFile = "TACK_ENV_FILE"
 )
 
 // Événements de notification (valeurs de notify.on et channels[].on).
@@ -57,7 +60,7 @@ var (
 
 // BuiltinVars liste les variables intégrées.
 var BuiltinVars = []string{
-	VarName, VarID, VarSHA, VarSHAShort, VarTag, VarPreviousTag, VarBranch, VarKind, VarTriggeredBy,
+	VarName, VarID, VarSHA, VarSHAShort, VarTag, VarPreviousTag, VarBranch, VarKind, VarTriggeredBy, VarEnvFile,
 }
 
 // Project est tack.yml validé et résolu : valeurs par défaut appliquées,
@@ -69,9 +72,12 @@ type Project struct {
 	Dir  string
 	// EnvFile est le chemin du fichier de secrets ("" si absent) ; Env, son contenu.
 	EnvFile string
-	Env     map[string]string
-	Timeout time.Duration
-	Git     GitSpec
+	// EnvFileFrom est le nom du fichier qui le désigne : tack.yml ou
+	// tack.local.yml.
+	EnvFileFrom string
+	Env         map[string]string
+	Timeout     time.Duration
+	Git         GitSpec
 	// Compose vaut nil si la section compose est absente.
 	Compose *Compose
 	// Release vaut nil si la version n'est pas testée à côté de la production.

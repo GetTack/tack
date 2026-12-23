@@ -23,7 +23,7 @@ func TestDirtyTreeRequiresAllowDirty(t *testing.T) {
 	if code := h.deploy(); code != engine.ExitFailed || len(h.records()) != 0 {
 		t.Fatalf("code %d, attendu %d sans enregistrement", code, engine.ExitFailed)
 	}
-	if !strings.Contains(h.console.String(), "--allow-dirty") {
+	if out := h.console.String(); !strings.Contains(out, "--allow-dirty") || !strings.Contains(out, "app.txt") {
 		t.Errorf("message :\n%s", h.console.String())
 	}
 	rec := h.assertStatus(h.deploy(func(o *engine.DeployOptions) { o.AllowDirty = true }), engine.ExitSucceeded, state.StatusSucceeded, "")

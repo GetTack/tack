@@ -265,6 +265,7 @@ Each step receives the process environment, then `env_file`, then the built-in v
 | `TACK_BRANCH` | current branch |
 | `TACK_KIND` | `deploy`, `rollback` or `down` |
 | `TACK_TRIGGERED_BY` | account that started tack, established by the system (`$USER` is ignored) |
+| `TACK_ENV_FILE` | path of the `env_file` in use; empty without one |
 
 tack does not interpolate `run`: the shell expands `$VAR`. tack only interpolates `${VAR}` in non-shell fields, meaning the parameters of `check` (except `command`) and the fields of `notify`. There, `$$` gives a literal `$`, and an unknown variable is a validation error.
 
@@ -407,7 +408,7 @@ On macOS and Windows, use the launchd agent or the scheduled task of [the door](
 1. Validation of `tack.yml` (code 4 on error, without a record).
 2. Project lock (code 5 if it is already taken).
 3. Recovery after a crash: a deployment left in progress whose process is gone (`kill -9`, reboot) becomes `ABORTED` with `reason: process_lost`.
-4. Git source. A modified tree is refused without `--allow-dirty`. With `--pull`, tack runs `fetch` then `merge --ff-only`, never `reset`, and refuses a diverged history without changing anything. If the commit changed, `tack.yml` is read again. Without a Git repository, the version carries the deployment date: everything works, except `--pull`, the list of commits to deploy and the refusal of a modified tree. A repository that exists but cannot be read is still an error.
+4. Git source. A modified tree is refused without `--allow-dirty`, and tack lists the modified files. With `--pull`, tack runs `fetch` then `merge --ff-only`, never `reset`, and refuses a diverged history without changing anything. If the commit changed, `tack.yml` is read again. Without a Git repository, the version carries the deployment date: everything works, except `--pull`, the list of commits to deploy and the refusal of a modified tree. A repository that exists but cannot be read is still an error.
 5. Steps. Each script runs in its own process group.
 
 **Activation step**: a step with `on_fail: rollback`. As soon as it starts, production may have changed: a failure or an interruption then triggers the rollback.
@@ -432,6 +433,20 @@ On macOS and Windows, use the launchd agent or the scheduled task of [the door](
 ```
 
 `history.keep` sets how many records are kept. The live version and the last successful deployment are never deleted.
+
+If the secrets are somewhere else on one server, do not edit `tack.yml` there: tack refuses to deploy modified tracked files. Create `tack.local.yml` next to it instead:
+
+```yaml
+env_file: /srv/secrets/kalendoo.env
+```
+
+It replaces the `env_file` of `tack.yml` on this server, and can set nothing else: the steps always come from the commit. Do not commit it, and add it to `.gitignore`. `tack plan` says which file is used.
+
+If a service of the compose file also reads the secrets, give it the same file with `TACK_ENV_FILE`; the value after `:-` is for Compose commands run by hand:
+
+```yaml
+    env_file: ${TACK_ENV_FILE:-/etc/tack/kalendoo.env}
+```
 
 Any value of `env_file` of at least 6 characters is replaced with `***` in the console, the logs, the history and the notifications. This is a last line of defence: an encoded (base64…) or split secret gets through.
 

@@ -25,6 +25,9 @@ func Plan(opts DeployOptions) int {
 	code := ExitSucceeded
 	con.printf("%s · %s · simulation: nothing is run\n", p.Name, opts.ConfigPath)
 
+	if p.EnvFile != "" {
+		con.printf("  secrets    %s (set in %s)\n", p.EnvFile, p.EnvFileFrom)
+	}
 	tag := "?"
 	src, err := gitx.Inspect(context.Background(), p.Dir)
 	switch {
@@ -40,8 +43,8 @@ func Plan(opts DeployOptions) int {
 			branch = "detached HEAD"
 		}
 		con.printf("  source     %s (%s)\n", tag, branch)
-		if src.Dirty && !opts.AllowDirty {
-			con.printf("             ✗ tracked files are modified: refused without --allow-dirty\n")
+		if src.Dirty() && !opts.AllowDirty {
+			con.printf("             ✗ refused without --allow-dirty, files modified since this commit: %s\n", strings.Join(src.Modified, ", "))
 			code = ExitFailed
 		}
 	}

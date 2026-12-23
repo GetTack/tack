@@ -178,8 +178,8 @@ func (f *follower) pull(ctx context.Context, tip string) error {
 	switch {
 	case err != nil:
 		return err
-	case src.Dirty:
-		return errors.New("files tracked by Git are modified: commit or restore them")
+	case src.Dirty():
+		return src.ModifiedError("commit them, or undo them with git restore")
 	case src.SHA != tip && gitx.Contains(ctx, f.proj.Dir, tip):
 		return fmt.Errorf("the local repository is ahead of %s/%s: push its commits", git.Remote, git.Branch)
 	}

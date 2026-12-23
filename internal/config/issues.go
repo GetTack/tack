@@ -13,6 +13,8 @@ import (
 // Issue est une erreur ou un avertissement de validation, localisé par le
 // chemin du champ (ex. steps[2].check.http.url) et, si possible, la ligne.
 type Issue struct {
+	// File est le fichier en cause, "" pour tack.yml.
+	File string
 	Line int
 	Path string
 	Msg  string
@@ -20,6 +22,9 @@ type Issue struct {
 
 // Format rend l'issue sous la forme « fichier:ligne: champ: message ».
 func (i Issue) Format(file string) string {
+	if i.File != "" {
+		file = i.File
+	}
 	loc := file
 	if i.Line > 0 {
 		loc = fmt.Sprintf("%s:%d", file, i.Line)

@@ -15,7 +15,8 @@ import (
 // intégrées, l'env de l'étape.
 type vars map[string]string
 
-// baseVars renvoie l'environnement du processus complété par env_file.
+// baseVars renvoie l'environnement du processus complété par env_file,
+// et par le chemin de ce fichier.
 func baseVars(p *config.Project) vars {
 	v := vars{}
 	for _, kv := range os.Environ() {
@@ -24,6 +25,7 @@ func baseVars(p *config.Project) vars {
 		}
 	}
 	maps.Copy(v, p.Env)
+	v[config.VarEnvFile] = p.EnvFile
 	return v
 }
 
