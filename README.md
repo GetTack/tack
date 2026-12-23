@@ -215,7 +215,7 @@ Chaque étape reçoit l'environnement du processus, puis `env_file`, puis les va
 | `TACK_PREVIOUS_TAG` | version remplacée |
 | `TACK_BRANCH` | branche courante |
 | `TACK_KIND` | `deploy` ou `rollback` |
-| `TACK_TRIGGERED_BY` | `ci` si `$CI` est défini, sinon `$USER` |
+| `TACK_TRIGGERED_BY` | compte Linux qui a lancé tack, établi par le système (`$USER` est ignoré) |
 
 tack n'interpole pas `run` : c'est le shell qui développe `$VAR`. tack interpole `${VAR}` uniquement dans les champs non shell, c'est-à-dire les paramètres de `check` (sauf `command`) et les champs de `notify`. `$$` y donne un `$` littéral, et une variable inconnue est une erreur de validation.
 
@@ -353,7 +353,7 @@ notify:
 
 Un échec d'envoi ne change ni l'état ni le code de sortie : il devient un avertissement. Chaque canal a droit à 3 tentatives de 5 s au plus, et les canaux sont notifiés en parallèle. Un canal injoignable ajoute au plus une vingtaine de secondes.
 
-Le webhook générique envoie un `POST` JSON avec les champs `event`, `project`, `deployment_id`, `kind`, `status`, `reason`, `host`, `sha`, `branch`, `triggered_by`, `failed_step`, `error`, `warnings`, `rollback{target_id,target_tag}`, `started_at`, `finished_at` et `duration_ms`. Les en-têtes `X-Tack-Event` et `X-Tack-Signature: sha256=<HMAC-SHA256 hex du corps>` l'accompagnent. Le récepteur doit comparer la signature en temps constant ; voir [SECURITY.md](SECURITY.md).
+Le webhook générique envoie un `POST` JSON avec les champs `event`, `project`, `deployment_id`, `kind`, `status`, `reason`, `host`, `sha`, `branch`, `triggered_by`, `origin` (`user` ou `ci`), `failed_step`, `error`, `warnings`, `rollback{target_id,target_tag}`, `started_at`, `finished_at` et `duration_ms`. Les en-têtes `X-Tack-Event` et `X-Tack-Signature: sha256=<HMAC-SHA256 hex du corps>` l'accompagnent. Le récepteur doit comparer la signature en temps constant ; voir [SECURITY.md](SECURITY.md).
 
 ## Intégration continue
 

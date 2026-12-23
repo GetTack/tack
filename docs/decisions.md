@@ -58,6 +58,12 @@ Ce document recense les points où l'implémentation précise ou modifie la spé
 42. **`tack list`** ne compte que les conteneurs de la section `compose`. Avec `release`, ils sont lancés par le script `start` : tack ne sait pas les nommer et affiche `-`. Un projet illisible est signalé sans masquer les autres.
 43. **`tack list --scan`** explore quatre niveaux, sans suivre les liens symboliques ni entrer dans les dossiers cachés, `node_modules` et `vendor`. L'historique étant rangé par nom, deux dossiers de même nom sont signalés.
 
+## Auteur d'un déploiement
+
+44. **`triggered_by` est le compte effectif du processus**, pas `$USER`, que chacun choisit. Un compte absent de `/etc/passwd` s'affiche `uid:N` : sans cgo, Go se rabattrait sinon sur `$USER`. `sudo -u deployer` donne `deployer` : `$SUDO_USER` serait aussi falsifiable.
+45. **`origin`** est séparé du compte : `user`, ou `ci` si `$CI` est défini. Un enregistrement sans `origin` est antérieur et s'affiche « non vérifié ».
+46. **Propriétaire du fichier** : l'historique est modifiable par le groupe `tack`, mais seul root peut donner un fichier à un autre compte. Un propriétaire différent de l'auteur est donc signalé. La reprise d'un orphelin réécrit son fichier : `recovered_by` note le compte qui l'a fait. Un compte supprimé depuis déclenche aussi l'alerte, avec `uid:N`.
+
 ## Question ouverte
 
 - **Rollback depuis un git worktree** au SHA cible, pour que le rollback utilise les fichiers compose de l'ancienne version. Hors MVP. À avancer si les fichiers compose changent souvent.

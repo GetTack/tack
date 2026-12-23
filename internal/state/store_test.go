@@ -1,6 +1,8 @@
 package state_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -59,6 +61,21 @@ func ids(records []*state.Record) []string {
 		out = append(out, r.ID)
 	}
 	return out
+}
+
+// sameContent compare ce qui est écrit sur le disque : un enregistrement relu
+// connaît en plus le propriétaire de son fichier.
+func sameContent(t *testing.T, a, b *state.Record) bool {
+	t.Helper()
+	left, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Equal(left, right)
 }
 
 func sampleRecord(id string) *state.Record {
@@ -166,7 +183,7 @@ func TestSaveWritesRecordAtomicallyWithGroupReadWriteMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, r) {
+	if !sameContent(t, got, r) {
 		t.Errorf("Load() = %+v\nattendu %+v", got, r)
 	}
 }
@@ -332,7 +349,7 @@ func TestRecoverOrphansAbortsUnfinishedRecordsOnly(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, want) {
+		if !sameContent(t, got, want) {
 			t.Errorf("l'enregistrement final %s a été modifié : %+v", want.ID, got)
 		}
 	}

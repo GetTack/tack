@@ -194,7 +194,7 @@ func (s *session) begin(rec *state.Record, notifyVars vars) error {
 	if err := s.lock.SetInfo(state.LockInfo{PID: rec.PID, ID: rec.ID, StartedAt: rec.StartedAt}); err != nil {
 		s.con.warning(fmt.Sprintf("description du verrou non écrite : %v", err))
 	}
-	s.log.Event("", fmt.Sprintf("%s %s · %s (%s) · %s · par %s", rec.Kind, rec.Project, rec.Tag, rec.Branch, rec.Host, rec.TriggeredBy))
+	s.log.Event("", fmt.Sprintf("%s %s · %s (%s) · %s · par %s", rec.Kind, rec.Project, rec.Tag, rec.Branch, rec.Host, rec.Author()))
 	s.setupNotifier(notifyVars)
 	for _, o := range s.orphans {
 		s.notify(o)
@@ -312,7 +312,8 @@ func (s *session) newRecord(kind, sha, tag, branch string) *state.Record {
 		SHA:         sha,
 		Tag:         tag,
 		Branch:      branch,
-		TriggeredBy: triggeredBy(),
+		TriggeredBy: state.CurrentAccount(),
+		Origin:      origin(),
 		Host:        hostname(),
 		PID:         os.Getpid(),
 		Steps:       []state.StepResult{},

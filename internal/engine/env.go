@@ -3,7 +3,6 @@ package engine
 import (
 	"maps"
 	"os"
-	"os/user"
 	"slices"
 	"strings"
 
@@ -66,18 +65,12 @@ func builtins(rec *state.Record, kind, tag, previous string) map[string]string {
 	}
 }
 
-// triggeredBy vaut « ci » si $CI est défini, sinon le nom du compte.
-func triggeredBy() string {
+// origin vaut ci si $CI est défini, sinon user.
+func origin() string {
 	if os.Getenv("CI") != "" {
-		return "ci"
+		return state.OriginCI
 	}
-	if name := os.Getenv("USER"); name != "" {
-		return name
-	}
-	if u, err := user.Current(); err == nil {
-		return u.Username
-	}
-	return "inconnu"
+	return state.OriginUser
 }
 
 // hostname renvoie le nom de la machine, "" s'il est inconnu.

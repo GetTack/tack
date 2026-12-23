@@ -105,7 +105,7 @@ func buildMessage(event string, rec *state.Record, mask *logx.Masker) (message, 
 	for _, w := range rec.Warnings {
 		add("Avertissement : %s", w)
 	}
-	who := fmt.Sprintf("déclenché par %s sur %s", rec.TriggeredBy, rec.Host)
+	who := fmt.Sprintf("déclenché par %s sur %s", rec.Author(), rec.Host)
 	if rec.FinishedAt != nil {
 		who = fmt.Sprintf("Durée %s · %s", logx.FormatDuration(rec.Duration()), who)
 	}
@@ -147,6 +147,7 @@ type payload struct {
 	SHA          string           `json:"sha"`
 	Branch       *string          `json:"branch"`
 	TriggeredBy  string           `json:"triggered_by"`
+	Origin       *string          `json:"origin"`
 	FailedStep   *string          `json:"failed_step"`
 	Error        *string          `json:"error"`
 	Warnings     []string         `json:"warnings"`
@@ -177,6 +178,7 @@ func newPayload(event string, rec *state.Record, mask *logx.Masker) payload {
 		SHA:          m(rec.SHA),
 		Branch:       optional(m(rec.Branch)),
 		TriggeredBy:  m(rec.TriggeredBy),
+		Origin:       optional(rec.Origin),
 		FailedStep:   optional(m(rec.FailedStep)),
 		Error:        optional(m(rec.Error)),
 		Warnings:     []string{},

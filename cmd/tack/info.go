@@ -68,7 +68,7 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	}
 	last := records[0]
 	fmt.Fprintf(stdout, "  dernier    %s · %s %s%s · %s · par %s\n",
-		last.ID, last.Kind, last.Status, reasonSuffix(last.Reason), formatTime(last.StartedAt), last.TriggeredBy)
+		last.ID, last.Kind, last.Status, reasonSuffix(last.Reason), formatTime(last.StartedAt), last.Author())
 	switch {
 	case state.IsFinal(last.Status):
 		fmt.Fprintln(stdout, "  verrou     libre")
@@ -137,7 +137,7 @@ func cmdHistory(args []string, stdout, stderr io.Writer) int {
 			duration = logx.FormatDuration(r.Duration())
 		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Kind, r.Status, r.Tag,
-			dash(r.Branch), formatTime(r.StartedAt), duration, r.TriggeredBy, dash(r.Reason))
+			dash(r.Branch), formatTime(r.StartedAt), duration, r.Author(), dash(r.Reason))
 	}
 	return exitOnError(w.Flush())
 }

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gettack/tack/internal/state"
 	"github.com/gettack/tack/internal/testutil"
 )
 
@@ -204,6 +205,9 @@ func TestCommandLine(t *testing.T) {
 	}
 	if out, code := cli(t, bin, t.TempDir(), "list"); code != 0 || !strings.Contains(out, "SUCCEEDED") || !strings.Contains(out, filepath.Base(dir)) {
 		t.Errorf("list : %d %s", code, out)
+	}
+	if out, code := cli(t, bin, dir, "status"); code != 0 || !strings.Contains(out, "par @"+state.CurrentAccount()) {
+		t.Errorf("auteur : %d %s", code, out)
 	}
 	if out, code := cli(t, bin, dir, "history", "-n", "1"); code != 0 || !strings.Contains(out, "SUCCEEDED") {
 		t.Errorf("history : %d %s", code, out)

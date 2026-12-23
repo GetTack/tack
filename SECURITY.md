@@ -34,6 +34,14 @@ tack refuse de déployer en root (code 4), sauf avec `--allow-root`. Un compte d
 
 Le verrou (`flock`) empêche deux déploiements simultanés du même projet. L'historique, dans `/var/lib/tack` (`root:tack 2770`), est lisible et modifiable par tous les membres du groupe `tack` : ne donnez ce groupe qu'aux comptes qui déploient.
 
+### Qui a déployé
+
+`tack status` et `tack history` affichent `@compte` : le compte Linux, établi par le système. `USER=autre tack deploy` n'y change rien. Si un enregistrement a été réécrit par un autre compte, tack affiche `⚠ fichier écrit par @compte`. Les limites :
+
+- La mention `(ci)` vient de la variable `$CI` : elle est déclarée, pas prouvée. Le compte affiché à côté reste sûr.
+- Plusieurs personnes qui partagent un compte, `deployer` par exemple, sont indiscernables. Donnez à la CI un compte à elle.
+- Un membre du groupe `tack` peut supprimer un enregistrement, et root peut tout modifier. Pour une preuve durable, envoyez les notifications hors du serveur.
+
 ### Checks HTTP
 
 Les checks HTTP ne suivent pas les redirections et ne passent jamais par un proxy. `insecure: true` désactive la vérification TLS ; réservez-le à un service local au certificat auto-signé.

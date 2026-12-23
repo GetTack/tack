@@ -26,6 +26,7 @@ func runningRecord() *state.Record {
 		SHA:         "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
 		Tag:         "a1b2c3d",
 		TriggeredBy: "alice",
+		Origin:      state.OriginUser,
 		Host:        "prod-1",
 		StartedAt:   testStart,
 	}
@@ -239,6 +240,7 @@ func TestWebhookPayloadDescribesDeployment(t *testing.T) {
 		"sha":           rec.SHA,
 		"branch":        "main",
 		"triggered_by":  "alice",
+		"origin":        "user",
 		"failed_step":   "smoke-test",
 		"error":         rec.Error,
 		"warnings":      []any{rec.Warnings[0]},

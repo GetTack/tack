@@ -59,10 +59,16 @@ type Record struct {
 	SHA        string `json:"sha"`
 	// Tag est la version installée par cet enregistrement : le SHA court
 	// pour un deploy, le tag de la cible pour un rollback manuel.
-	Tag         string `json:"tag"`
-	Branch      string `json:"branch,omitempty"`
-	Dirty       bool   `json:"dirty,omitempty"`
+	Tag    string `json:"tag"`
+	Branch string `json:"branch,omitempty"`
+	Dirty  bool   `json:"dirty,omitempty"`
+	// TriggeredBy est le compte Linux qui a lancé tack, Origin la façon dont il
+	// l'a été. Sans Origin, l'enregistrement date d'avant ce champ et
+	// TriggeredBy venait de l'environnement. Author les présente.
 	TriggeredBy string `json:"triggered_by"`
+	Origin      string `json:"origin,omitempty"`
+	// RecoveredBy est le compte qui a marqué ABORTED un déploiement orphelin.
+	RecoveredBy string `json:"recovered_by,omitempty"`
 	Host        string `json:"host"`
 	PID         int    `json:"pid"`
 	// PreviousTag est la version en production au démarrage.
@@ -83,6 +89,9 @@ type Record struct {
 	Rollback   *Rollback    `json:"rollback,omitempty"`
 	StartedAt  time.Time    `json:"started_at"`
 	FinishedAt *time.Time   `json:"finished_at,omitempty"`
+
+	// fileOwner est le propriétaire du fichier lu, "" avant toute relecture.
+	fileOwner string
 }
 
 // Rollback décrit le retour arrière d'un déploiement, ou la cible d'un

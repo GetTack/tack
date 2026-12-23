@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -157,7 +158,16 @@ func (s *Store) Load(id string) (*Record, error) {
 }
 
 func readRecord(path string) (*Record, error) {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(f)
 	if err != nil {
 		return nil, err
 	}
@@ -165,6 +175,7 @@ func readRecord(path string) (*Record, error) {
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, fmt.Errorf("enregistrement illisible %s : %v (déplacez le fichier hors de ce dossier)", path, err)
 	}
+	r.fileOwner = ownerOf(info)
 	return &r, nil
 }
 
@@ -251,6 +262,7 @@ func (s *Store) RecoverOrphans(now time.Time) ([]*Record, error) {
 		}
 		r.Status = StatusAborted
 		r.Reason = ReasonProcessLost
+		r.RecoveredBy = CurrentAccount()
 		r.Error = "le processus tack a disparu pendant le déploiement (arrêt forcé, crash ou redémarrage)"
 		finished := now
 		r.FinishedAt = &finished
