@@ -53,32 +53,25 @@ func Plan(opts DeployOptions) int {
 	if err != nil {
 		con.printf("  historique ✗ %v\n", err)
 	}
-	liveTag, liveID := state.LiveVersion(history)
-	targetTag, targetID := state.RollbackTarget(history, tag)
-	steps := p.Steps
-	liveSlot := state.LiveSlot(history)
+	pv := NewPreview(p, history, tag)
+	con.printf("  en prod    %s\n", orNone(pv.LiveTag, pv.LiveID))
 	if p.Release != nil {
-		targetTag, targetID = state.ReleaseTarget(history)
-		steps = stepsForSlots(steps, liveSlot)
-	}
-	con.printf("  en prod    %s\n", orNone(liveTag, liveID))
-	if p.Release != nil {
-		planRelease(con, p.Release, liveSlot)
+		planRelease(con, p.Release, pv.TrialSlot)
 	}
 	switch {
 	case p.Rollback == nil:
 		con.printf("  rollback   aucun (pas de bloc rollback)\n")
-	case targetTag == "":
+	case pv.TargetTag == "":
 		con.printf("  rollback   aucune version précédente : un échec d'activation donnerait FAILED\n")
 	default:
-		con.printf("  rollback   vers %s si une étape d'activation échoue\n", orNone(targetTag, targetID))
+		con.printf("  rollback   vers %s si une étape d'activation échoue\n", orNone(pv.TargetTag, pv.TargetID))
 	}
 	con.printf("  timeout    %s (le rollback a son propre budget, de même durée)\n", logx.FormatDuration(p.Timeout))
 
 	con.printf("\nétapes\n")
-	planSteps(con, steps, p.Compose, true)
+	planSteps(con, pv.Steps, p.Compose, true)
 	if p.Rollback != nil {
-		con.printf("\nrollback (TACK_TAG = %s, TACK_KIND = rollback ; on_fail ignoré)\n", orNone(targetTag, ""))
+		con.printf("\nrollback (TACK_TAG = %s, TACK_KIND = rollback ; on_fail ignoré)\n", orNone(pv.TargetTag, ""))
 		planSteps(con, p.Rollback, p.Compose, false)
 	}
 	con.printf("\nnotifications\n")
@@ -102,8 +95,7 @@ func orNone(tag, id string) string {
 	}
 }
 
-func planRelease(con console, r *config.Release, liveSlot string) {
-	trial := otherSlot(liveSlot)
+func planRelease(con console, r *config.Release, trial string) {
 	desc := "emplacement " + trial
 	if port := r.Ports[trial]; port != 0 {
 		desc += fmt.Sprintf(" (port %d)", port)
@@ -141,7 +133,7 @@ func planSteps(con console, steps []config.Step, c *config.Compose, main bool) {
 			}
 		}
 		if s.Check != nil {
-			con.printf("       check %s · %d × %s", describeCheck(*s.Check), s.Check.Retries, logx.FormatDuration(s.Check.Interval))
+			con.printf("       check %s · %d × %s", DescribeCheck(*s.Check), s.Check.Retries, logx.FormatDuration(s.Check.Interval))
 			if s.Check.StartPeriod > 0 {
 				con.printf(", start_period %s", logx.FormatDuration(s.Check.StartPeriod))
 			}
@@ -150,7 +142,8 @@ func planSteps(con console, steps []config.Step, c *config.Compose, main bool) {
 	}
 }
 
-func describeCheck(c config.Check) string {
+// DescribeCheck résume un check en une ligne.
+func DescribeCheck(c config.Check) string {
 	switch {
 	case c.HTTP != nil:
 		status := make([]string, len(c.HTTP.Status))

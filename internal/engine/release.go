@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"syscall"
@@ -23,9 +22,6 @@ const (
 	// portFreeTimeout laisse à une version arrêtée le temps de rendre son port.
 	portFreeTimeout = 5 * time.Second
 )
-
-// DoorSocket renvoie le chemin du socket de commande de la porte du projet.
-func DoorSocket(store *state.Store) string { return filepath.Join(store.Dir(), "door.sock") }
 
 func otherSlot(slot string) string {
 	if slot == config.SlotA {
@@ -110,7 +106,7 @@ func (d *deployment) stopSlot(ctx context.Context, v vars, out *logx.Output) err
 		return err
 	}
 	if rel.Door != nil {
-		return door.ForgetOthers(ctx, DoorSocket(d.store))
+		return door.ForgetOthers(ctx, d.store.DoorSocket())
 	}
 	return nil
 }
@@ -125,7 +121,7 @@ func (d *deployment) runScript(ctx context.Context, script, dir string, v vars, 
 func (d *deployment) startTrial(ctx context.Context, step config.Step, v vars, out *logx.Output) error {
 	rel := d.proj.Release
 	if rel.Door != nil {
-		if err := door.Check(ctx, DoorSocket(d.store), rel.Door.Listen, rel.Door.Protocols); err != nil {
+		if err := door.Check(ctx, d.store.DoorSocket(), rel.Door.Listen, rel.Door.Protocols); err != nil {
 			return err
 		}
 	}
@@ -183,7 +179,7 @@ func portUsed(port int) bool {
 func (d *deployment) switchTo(ctx context.Context, slot string, v vars, out *logx.Output) error {
 	rel := d.proj.Release
 	if rel.Door != nil {
-		return door.Switch(ctx, DoorSocket(d.store), rel.Ports[slot])
+		return door.Switch(ctx, d.store.DoorSocket(), rel.Ports[slot])
 	}
 	return d.runScript(ctx, rel.Switch, d.proj.Dir, v, out)
 }

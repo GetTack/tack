@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"syscall"
 	"text/tabwriter"
 
 	"github.com/gettack/tack/internal/config"
@@ -72,7 +71,7 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case state.IsFinal(last.Status):
 		fmt.Fprintln(stdout, "  verrou     libre")
-	case processAlive(last.PID):
+	case last.Running():
 		fmt.Fprintf(stdout, "  en cours   %s (pid %d)\n", last.Status, last.PID)
 	default:
 		fmt.Fprintf(stdout, "  orphelin   le processus %d a disparu : le prochain tack deploy marquera %s ABORTED\n", last.PID, last.ID)
@@ -92,20 +91,11 @@ func printRelease(stdout io.Writer, r *config.Release, store *state.Store, recor
 	if r.Door == nil {
 		return
 	}
-	if err := door.Check(context.Background(), engine.DoorSocket(store), r.Door.Listen, r.Door.Protocols); err != nil {
+	if err := door.Check(context.Background(), store.DoorSocket(), r.Door.Listen, r.Door.Protocols); err != nil {
 		fmt.Fprintf(stdout, "  porte      ✗ %v\n", err)
 		return
 	}
 	fmt.Fprintf(stdout, "  porte      ouverte sur %s\n", r.Door.Listen)
-}
-
-// processAlive indique si pid existe (EPERM : il existe, sous un autre compte).
-func processAlive(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-	err := syscall.Kill(pid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
 func reasonSuffix(reason string) string {

@@ -138,7 +138,7 @@ func (h *harness) stopVersionsAtEnd() {
 
 func (r *releaseHarness) openDoor(port int) {
 	r.t.Helper()
-	d, err := door.Open(door.Config{Listen: r.listen, Protocols: []string{door.TCP, door.UDP}, Socket: engine.DoorSocket(r.store()), Port: port}, r.t.Logf)
+	d, err := door.Open(door.Config{Listen: r.listen, Protocols: []string{door.TCP, door.UDP}, Socket: r.store().DoorSocket(), Port: port}, r.t.Logf)
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -504,7 +504,7 @@ func TestReleaseRecoversFromCrashAfterSwitch(t *testing.T) {
 	if err := r.store().Save(&crashed); err != nil {
 		t.Fatal(err)
 	}
-	if err := door.Switch(context.Background(), engine.DoorSocket(r.store()), r.ports[0]); err != nil {
+	if err := door.Switch(context.Background(), r.store().DoorSocket(), r.ports[0]); err != nil {
 		t.Fatal(err)
 	}
 	r.breakVersion(r.commit(map[string]string{"f": "3"}))

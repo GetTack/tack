@@ -2,7 +2,11 @@
 // fichier JSON par déploiement, un log, et le verrou du projet.
 package state
 
-import "time"
+import (
+	"errors"
+	"syscall"
+	"time"
+)
 
 // États d'un déploiement.
 const (
@@ -110,6 +114,18 @@ type StepResult struct {
 	StartedAt  *time.Time `json:"started_at,omitempty"`
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
 	Error      string     `json:"error,omitempty"`
+}
+
+// Running indique un déploiement en cours, dont le processus existe encore.
+func (r *Record) Running() bool { return !IsFinal(r.Status) && processAlive(r.PID) }
+
+// processAlive indique si pid existe (EPERM : il existe, sous un autre compte).
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
 // Duration renvoie la durée du déploiement, ou zéro s'il n'est pas fini.

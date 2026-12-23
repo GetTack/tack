@@ -18,7 +18,7 @@ kalendoo · a1b2c3d (main) · srv2
 
 ## Principes
 
-- **Un binaire, un fichier, une commande.** Pas d'agent, pas de base de données, pas d'interface web.
+- **Un binaire, un fichier, une commande.** Pas d'agent, pas de base de données, pas d'interface web : l'interface est dans le terminal.
 - **La logique de déploiement vit dans le dépôt** (`tack.yml`). Les secrets restent hors du dépôt (`env_file`).
 - **Explicite plutôt que magique.** tack n'invente aucune étape. Un rollback n'existe que s'il est décrit, ou fourni par la section `compose` ou `release`, et `tack plan` l'affiche toujours.
 - **Agnostique.** tack exécute des commandes shell. Docker est le cas principal, pas une obligation.
@@ -44,7 +44,18 @@ curl -fsSL https://tack.naosis.me/install.sh | sh -s -- --version 0.1.0
 
 Le script installe `/usr/local/bin/tack` et crée le groupe système `tack`, `/etc/tack` (`root:tack 0750`, pour les secrets) et `/var/lib/tack` (`root:tack 2770`, pour l'historique). Il propose ensuite d'ajouter votre compte au groupe `tack`.
 
-Il vérifie la somme SHA-256 de l'archive. Si `minisign` est installé, il vérifie aussi la signature de `SHA256SUMS`. Il n'installe jamais Docker et ne touche ni à SSH, ni au pare-feu, ni aux services. Le relancer met tack à jour.
+Il vérifie la somme SHA-256 de l'archive. Si `minisign` est installé, il vérifie aussi la signature de `SHA256SUMS`. Il n'installe jamais Docker et ne touche ni à SSH, ni au pare-feu, ni aux services. 
+
+### Mise à jour
+
+```sh
+sudo tack update          # installe la dernière version
+tack update --check       # dit seulement si elle existe
+```
+
+`tack update` télécharge la version depuis GitHub Releases et vérifie toujours sa signature, sans avoir besoin de `minisign`. En cas de doute, l'ancienne version reste en place. Un `tack door` déjà lancé garde l'ancienne version jusqu'à son redémarrage. Relancer `install.sh` met aussi tack à jour ; c'est le seul moyen depuis la 0.1.0.
+
+L'interface demande à GitHub, à chaque ouverture, si une version plus récente existe. `TACK_NO_UPDATE_CHECK=1` l'en empêche.
 
 `curl | sh` revient à faire confiance à `tack.naosis.me`.
 
@@ -266,6 +277,7 @@ release:
 
 | Commande | Rôle |
 |---|---|
+| `tack` | ouvre l'interface |
 | `tack deploy` | déploie le commit courant |
 | `tack list [--scan DOSSIER]` | projets du serveur : version en production, dernier déploiement, conteneurs de la section `compose` ; `--scan` ajoute ceux jamais déployés |
 | `tack plan` | simulation : source, version en prod, cible de rollback, étapes développées, checks, notifications |
@@ -278,10 +290,17 @@ release:
 | `tack door` | fait tourner la porte de `release.door` (à confier à systemd) |
 | `tack notify test` | envoie un message de test à chaque canal |
 | `tack version`, `tack uninstall [--purge]` | |
+| `tack update [--check]` | installe la dernière version publiée, après vérification de sa signature |
 
 Options : `-f/--file`, `--pull`, `--allow-dirty`, `--wait <durée>`, `--no-notify`, `--allow-root`, `-v`, `-y/--yes`, `-n`, `--scan`.
 
-`tack` sans commande ne déploie jamais : dans un terminal, il affiche l'aide ; sans terminal (CI, cron), il refuse avec le code 4.
+`tack` sans commande ne déploie jamais : dans un terminal, il ouvre l'interface ; sans terminal (CI, cron), il refuse avec le code 4.
+
+### Interface
+
+`tack` montre tous les projets du serveur : version en ligne, commits à déployer, conteneurs et leur charge, derniers déploiements et qui les a lancés. On y déploie (`d`), on revient en arrière (`r`), on lit les logs (`l`) ; `?` liste les touches. Il faut un terminal de 80 × 24 au moins.
+
+Déployer passe toujours par le plan, puis une confirmation. Le déploiement tourne à part : quitter l'interface ou perdre la connexion SSH ne l'arrête pas. `s` cherche les projets jamais déployés d'un dossier.
 
 | Code | Sens |
 |---|---|
@@ -402,7 +421,7 @@ make test    # go test -race ./...
 make lint    # go vet + golangci-lint
 ```
 
-Go 1.24 ou plus. La seule dépendance est `go.yaml.in/yaml/v3`. Les tests de bout en bout du moteur (`internal/engine`) exécutent de vrais scripts dans de vrais dépôts Git, avec un faux `docker` placé dans le `PATH`. Les décisions prises pendant l'implémentation sont dans [docs/decisions.md](docs/decisions.md).
+Go 1.26 ou plus. Les dépendances directes sont `go.yaml.in/yaml/v3`, `charm.land/bubbletea/v2` et `github.com/charmbracelet/x/ansi` (interface), et `golang.org/x/crypto` (signature des mises à jour). Les tests de bout en bout du moteur (`internal/engine`) exécutent de vrais scripts dans de vrais dépôts Git, avec un faux `docker` placé dans le `PATH`. Les décisions prises pendant l'implémentation sont dans [docs/decisions.md](docs/decisions.md).
 
 ## Licence
 

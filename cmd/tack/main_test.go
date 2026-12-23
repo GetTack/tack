@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,13 +45,14 @@ func TestSplitCommandFindsSubcommandAmongFlags(t *testing.T) {
 
 func TestNoCommandNeverDeploys(t *testing.T) {
 	cases := []struct {
-		name        string
-		args        []string
-		interactive bool
-		code        int
-		want        string
+		name     string
+		args     []string
+		terminal bool
+		code     int
+		want     string
 	}{
-		{"terminal", nil, true, 0, "Pour déployer le projet de ce dossier : tack deploy"},
+		{"terminal", nil, true, 0, "interface, root=false"},
+		{"terminal en root", []string{"--allow-root"}, true, 0, "interface, root=true"},
 		{"sans terminal", nil, false, 4, "tack deploy"},
 		{"options de déploiement", []string{"--pull"}, true, 4, "tack deploy --pull"},
 		{"commande inconnue", []string{"deplo"}, true, 4, "commande inconnue « deplo »"},
@@ -58,7 +60,14 @@ func TestNoCommandNeverDeploys(t *testing.T) {
 	}
 	for _, tc := range cases {
 		var out bytes.Buffer
-		if code := cmdNone(tc.args, tc.interactive, &out, &out); code != tc.code || !strings.Contains(out.String(), tc.want) {
+		var open func(bool) error
+		if tc.terminal {
+			open = func(allowRoot bool) error {
+				_, err := fmt.Fprintf(&out, "interface, root=%v", allowRoot)
+				return err
+			}
+		}
+		if code := cmdNone(tc.args, open, &out, &out); code != tc.code || !strings.Contains(out.String(), tc.want) {
 			t.Errorf("%s : code %d, %s", tc.name, code, out.String())
 		}
 	}

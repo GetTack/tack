@@ -31,7 +31,7 @@ func saveRecord(t *testing.T, root string, r state.Record) {
 
 func collect(t *testing.T, root, scanDir string) map[string]*Project {
 	t.Helper()
-	list, err := Collect(context.Background(), root, scanDir)
+	list, err := Collect(context.Background(), Sources{Root: root, ScanDir: scanDir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestCollectReadsVersionAndContainers(t *testing.T) {
 	if p == nil || p.LiveTag != "abc1234" || p.Dir() != dir || p.Last.ID != "1" || len(p.Problems) > 0 {
 		t.Fatalf("projet : %+v", p)
 	}
-	if p.Containers == nil || *p.Containers != (Containers{Running: 1, Total: 3}) {
+	if p.Containers == nil || p.Containers.Running != 1 || p.Containers.Total != 3 || len(p.Containers.List) != 3 {
 		t.Errorf("conteneurs : %+v", p.Containers)
 	}
 }
@@ -121,7 +121,31 @@ func TestScanFindsProjectsNeverDeployed(t *testing.T) {
 	if p := got["known"]; p.ConfigPath != known || len(p.Problems) != 1 || !strings.Contains(p.Problems[0], "même nom") {
 		t.Errorf("homonyme non signalé : %+v", p)
 	}
-	if _, err := Collect(context.Background(), root, filepath.Join(dir, "absent")); err == nil {
+	if _, err := Collect(context.Background(), Sources{Root: root, ScanDir: filepath.Join(dir, "absent")}); err == nil {
 		t.Error("un dossier absent doit être une erreur")
+	}
+}
+
+func TestCollectCountsCommitsNotYetLive(t *testing.T) {
+	root := t.TempDir()
+	dir := testutil.GitRepo(t, map[string]string{"tack.yml": plain("shop")})
+	path := filepath.Join(dir, "tack.yml")
+	live := testutil.Git(t, dir, "rev-parse", "HEAD")
+	saveRecord(t, root, state.Record{ID: "1", Project: "shop", Status: state.StatusSucceeded, SHA: live, Tag: live[:7], ConfigPath: path})
+	testutil.Commit(t, dir, map[string]string{"a": "1"}, "premier")
+	testutil.Commit(t, dir, map[string]string{"a": "2"}, "second | avec : ponctuation")
+
+	p := collect(t, root, "")["shop"]
+	if p.SourceErr != nil || p.AheadTotal != 2 || len(p.Ahead) != 2 || p.Ahead[0].Subject != "second | avec : ponctuation" {
+		t.Errorf("commits : %+v, %v", p.Ahead, p.SourceErr)
+	}
+}
+
+func TestCollectIncludesTheGivenConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tack.yml")
+	testutil.WriteFile(t, path, plain("here"))
+	list, err := Collect(context.Background(), Sources{Root: t.TempDir(), ConfigPaths: []string{path, "/nonexistent/tack.yml"}})
+	if err != nil || len(list) != 1 || list[0].Name != "here" || list[0].Config == nil {
+		t.Errorf("projets : %+v, %v", list, err)
 	}
 }

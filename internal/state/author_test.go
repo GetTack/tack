@@ -72,3 +72,18 @@ func TestHistoryRevealsWhoWroteARecord(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordIDComesFromItsFileName(t *testing.T) {
+	s := New(t.TempDir(), "shop")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	forged := []byte(`{"id": "../../../etc/cron", "status": "SUCCEEDED"}`)
+	if err := os.WriteFile(s.recordPath("20260101-000000-abc"), forged, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	records, err := s.List()
+	if err != nil || len(records) != 1 || records[0].ID != "20260101-000000-abc" {
+		t.Errorf("enregistrements : %+v, %v", records, err)
+	}
+}

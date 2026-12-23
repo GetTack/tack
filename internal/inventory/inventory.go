@@ -4,7 +4,9 @@ package inventory
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,14 +15,28 @@ import (
 
 	"github.com/gettack/tack/internal/config"
 	"github.com/gettack/tack/internal/docker"
+	"github.com/gettack/tack/internal/door"
+	"github.com/gettack/tack/internal/gitx"
 	"github.com/gettack/tack/internal/state"
 )
 
 const (
-	dockerTimeout = 15 * time.Second
+	// inspectTimeout borne les appels à Git, à la porte et à Docker d'un projet.
+	inspectTimeout = 15 * time.Second
+	// maxAhead borne les commits décrits par projet.
+	maxAhead = 20
 	// maxInspections borne les appels simultanés à Docker.
 	maxInspections = 4
 )
+
+// Sources dit où chercher les projets, en plus de l'historique Root.
+type Sources struct {
+	Root string
+	// ConfigPaths liste des tack.yml à inclure.
+	ConfigPaths []string
+	// ScanDir est un dossier à explorer, "" pour s'en passer.
+	ScanDir string
+}
 
 // Project est un projet connu de l'historique ou trouvé sur le disque.
 type Project struct {
@@ -28,10 +44,23 @@ type Project struct {
 	// ConfigPath est le chemin de tack.yml, "" si aucun enregistrement ne l'a
 	// noté (déploiements antérieurs à ce champ).
 	ConfigPath string
+	// Config est la configuration résolue, nil si elle n'a pas pu être lue.
+	Config *config.Project
+	// Records est l'historique, du plus récent au plus ancien.
+	Records []*state.Record
 	// LiveTag est la version en production, "" s'il n'y en a pas.
 	LiveTag string
 	// Last est le dernier enregistrement, nil si le projet n'a jamais été déployé.
 	Last *state.Record
+	// Source est l'état du dépôt ; SourceErr dit pourquoi il est inconnu.
+	Source    gitx.Source
+	SourceErr error
+	// Ahead liste les derniers commits pas encore en production, AheadTotal
+	// les compte tous.
+	Ahead      []gitx.Commit
+	AheadTotal int
+	// DoorErr est l'erreur de la porte, nil si elle répond ou n'est pas utilisée.
+	DoorErr error
 	// Containers est nil si le projet n'utilise pas la section compose, ou si
 	// leur état n'a pas pu être lu.
 	Containers *Containers
@@ -42,6 +71,12 @@ type Project struct {
 // Containers compte les conteneurs des services versionnés.
 type Containers struct {
 	Running, Total int
+	List           []docker.Container
+}
+
+// Healthy indique un conteneur qui tourne sans échouer à son healthcheck.
+func Healthy(c docker.Container) bool {
+	return c.State == config.StateRunning && c.Health != "unhealthy"
 }
 
 // Dir renvoie le dossier du projet, "" s'il est inconnu.
@@ -57,25 +92,36 @@ func (p *Project) problemf(format string, args ...any) {
 }
 
 // Collect renvoie les projets de l'historique root, triés par nom, avec
-// l'état de leurs conteneurs. Si scanDir n'est pas vide, les tack.yml de ce
-// dossier les complètent. Un projet illisible n'empêche pas de voir les autres.
-func Collect(ctx context.Context, root, scanDir string) ([]*Project, error) {
-	names, err := state.Projects(root)
+// l'état de leur dépôt et de leurs conteneurs. Un projet illisible n'empêche
+// pas de voir les autres.
+func Collect(ctx context.Context, src Sources) ([]*Project, error) {
+	names, err := state.Projects(src.Root)
 	if err != nil {
 		return nil, err
 	}
 	var projects []*Project
 	for _, name := range names {
-		projects = append(projects, fromHistory(root, name))
+		projects = append(projects, fromHistory(src.Root, name))
 	}
-	if scanDir != "" {
-		found, err := scan(scanDir)
+	for _, path := range src.ConfigPaths {
+		name, err := config.ReadName(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			// inspect dira ce qui ne va pas dans ce fichier.
+			name = filepath.Base(filepath.Dir(path))
+		}
+		projects = merge(projects, []*Project{{Name: name, ConfigPath: path}})
+	}
+	if src.ScanDir != "" {
+		found, err := scan(src.ScanDir)
 		if err != nil {
 			return nil, err
 		}
 		projects = merge(projects, found)
 	}
-	inspectAll(ctx, projects)
+	inspectAll(ctx, src.Root, projects)
 	slices.SortStableFunc(projects, func(a, b *Project) int { return strings.Compare(a.Name, b.Name) })
 	return projects, nil
 }
@@ -87,10 +133,7 @@ func fromHistory(root, name string) *Project {
 		p.problemf("historique illisible : %v", err)
 		return p
 	}
-	p.LiveTag, _ = state.LiveVersion(records)
-	if len(records) > 0 {
-		p.Last = records[0]
-	}
+	p.SetRecords(records)
 	for _, r := range records {
 		if r.ConfigPath != "" {
 			p.ConfigPath = r.ConfigPath
@@ -98,6 +141,16 @@ func fromHistory(root, name string) *Project {
 		}
 	}
 	return p
+}
+
+// SetRecords remplace l'historique et ce qui en découle.
+func (p *Project) SetRecords(records []*state.Record) {
+	p.Records = records
+	p.LiveTag, _ = state.LiveVersion(records)
+	p.Last = nil
+	if len(records) > 0 {
+		p.Last = records[0]
+	}
 }
 
 // merge ajoute à known les projets trouvés sur le disque. L'historique étant
@@ -117,7 +170,7 @@ func merge(known, found []*Project) []*Project {
 	return known
 }
 
-func inspectAll(ctx context.Context, projects []*Project) {
+func inspectAll(ctx context.Context, root string, projects []*Project) {
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, maxInspections)
 	for _, p := range projects {
@@ -129,14 +182,14 @@ func inspectAll(ctx context.Context, projects []*Project) {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			p.inspect(ctx)
+			p.inspect(ctx, root)
 		}()
 	}
 	wg.Wait()
 }
 
-// inspect lit tack.yml, puis l'état des conteneurs s'il décrit un projet Compose.
-func (p *Project) inspect(ctx context.Context) {
+// inspect lit tack.yml, puis l'état du dépôt, de la porte et des conteneurs.
+func (p *Project) inspect(ctx context.Context, root string) {
 	cfg, _, err := config.Load(p.ConfigPath, config.Options{SkipDocker: true})
 	if err != nil {
 		p.problemf("%v", err)
@@ -146,20 +199,37 @@ func (p *Project) inspect(ctx context.Context) {
 		p.problemf("%s décrit maintenant le projet %s", p.ConfigPath, cfg.Name)
 		return
 	}
+	p.Config = cfg
+	ctx, cancel := context.WithTimeout(ctx, inspectTimeout)
+	defer cancel()
+	p.inspectSource(ctx)
+	if cfg.Release != nil && cfg.Release.Door != nil {
+		p.DoorErr = door.Check(ctx, state.New(root, p.Name).DoorSocket(), cfg.Release.Door.Listen, cfg.Release.Door.Protocols)
+	}
 	if cfg.Compose == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, dockerTimeout)
-	defer cancel()
 	list, err := docker.ComposePS(ctx, cfg.Dir, cfg.Compose.File, cfg.ComposeEnv(p.LiveTag), cfg.Compose.Services)
 	if err != nil {
 		p.problemf("conteneurs : %v", err)
 		return
 	}
-	p.Containers = &Containers{Total: len(list)}
+	p.Containers = &Containers{Total: len(list), List: list}
 	for _, c := range list {
-		if c.State == config.StateRunning && c.Health != "unhealthy" {
+		if Healthy(c) {
 			p.Containers.Running++
 		}
+	}
+}
+
+// inspectSource compare le dépôt à la version en production.
+func (p *Project) inspectSource(ctx context.Context) {
+	p.Source, p.SourceErr = gitx.Inspect(ctx, p.Config.Dir)
+	if p.SourceErr != nil {
+		return
+	}
+	_, id := state.LiveVersion(p.Records)
+	if live := state.Find(p.Records, id); live != nil {
+		p.Ahead, p.AheadTotal, p.SourceErr = gitx.Since(ctx, p.Config.Dir, live.SHA, maxAhead)
 	}
 }

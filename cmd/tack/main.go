@@ -25,6 +25,7 @@ var version = "dev"
 const usage = `tack déploie un projet décrit par tack.yml.
 
 Utilisation :
+  tack                       ouvre l'interface : projets, logs, déploiement, retour
   tack deploy [options]      déploie le commit courant
   tack plan                  simule le déploiement, sans rien exécuter
   tack validate              valide tack.yml et env_file
@@ -37,6 +38,7 @@ Utilisation :
   tack door                  relaie le trafic vers la version en production
   tack notify test           envoie un message de test à chaque canal
   tack version               affiche la version
+  tack update [--check]      installe la dernière version, ou dit si elle existe
   tack uninstall [--purge]   désinstalle tack
 
 Options :
@@ -56,7 +58,7 @@ Codes de sortie : 0 succès · 1 échec · 2 rollback effectué · 3 rollback en
 interne.
 `
 
-var commands = []string{"deploy", "list", "plan", "validate", "init", "rollback", "status", "history", "logs", "door", "notify", "version", "uninstall", "help"}
+var commands = []string{"deploy", "list", "plan", "validate", "init", "rollback", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
 
 // valueFlags prennent une valeur dans l'argument suivant.
 var valueFlags = []string{"-f", "--file", "-file", "--wait", "-wait", "-n", "--n", "--scan", "-scan"}
@@ -69,7 +71,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	name, rest := splitCommand(args)
 	switch name {
 	case "":
-		return cmdNone(rest, isTerminal(os.Stdin) && isTerminal(os.Stdout), stdout, stderr)
+		var open func(allowRoot bool) error
+		if isTerminal(os.Stdin) && isTerminal(os.Stdout) {
+			open = func(allowRoot bool) error { return openInterface(allowRoot, stdout, stderr) }
+		}
+		return cmdNone(rest, open, stdout, stderr)
 	case "deploy":
 		return cmdDeploy(rest, stdout, stderr)
 	case "list":
@@ -94,6 +100,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdNotify(rest, stdout, stderr)
 	case "uninstall":
 		return cmdUninstall(rest, stdout, stderr)
+	case "update":
+		return cmdUpdate(rest, stdout, stderr)
 	case "version":
 		fmt.Fprintf(stdout, "tack %s\n", version)
 		return 0
@@ -103,14 +111,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// cmdNone traite un appel sans sous-commande. Il ne déploie jamais : un
-// déploiement se demande par son nom.
-func cmdNone(args []string, interactive bool, stdout, stderr io.Writer) int {
+// cmdNone traite un appel sans sous-commande : open ouvre l'interface, nil
+// sans terminal. Il ne déploie jamais : un déploiement se demande par son nom.
+func cmdNone(args []string, open func(allowRoot bool) error, stdout, stderr io.Writer) int {
 	if slices.ContainsFunc(args, func(a string) bool { return a == "-h" || a == "-help" || a == "--help" }) {
 		fmt.Fprint(stdout, usage)
 		return 0
 	}
-	if len(args) > 0 {
+	allowRoot := len(args) == 1 && args[0] == "--allow-root"
+	if len(args) > 0 && !allowRoot {
 		if !strings.HasPrefix(args[0], "-") {
 			fmt.Fprintf(stderr, "tack : commande inconnue « %s » (voir tack help)\n", args[0])
 			return engine.ExitConfig
@@ -118,12 +127,14 @@ func cmdNone(args []string, interactive bool, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "tack : commande manquante. Pour déployer : tack deploy %s\n", strings.Join(args, " "))
 		return engine.ExitConfig
 	}
-	if !interactive {
+	if open == nil {
 		fmt.Fprintln(stderr, "tack : commande manquante. Pour déployer : tack deploy (voir tack help)")
 		return engine.ExitConfig
 	}
-	fmt.Fprint(stdout, usage)
-	fmt.Fprintln(stdout, "\nPour déployer le projet de ce dossier : tack deploy")
+	if err := open(allowRoot); err != nil {
+		fmt.Fprintf(stderr, "tack : %v\n", err)
+		return engine.ExitInternal
+	}
 	return 0
 }
 

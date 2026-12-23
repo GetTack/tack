@@ -74,6 +74,9 @@ func (s *Store) recordPath(id string) string {
 // LogPath renvoie le chemin du log du déploiement id.
 func (s *Store) LogPath(id string) string { return filepath.Join(s.dir, "logs", id+".log") }
 
+// DoorSocket renvoie le chemin de la socket de contrôle de la porte.
+func (s *Store) DoorSocket() string { return filepath.Join(s.dir, "door.sock") }
+
 // Init crée les dossiers du projet. La racine doit exister : c'est
 // l'installation qui la crée, avec le groupe tack.
 func (s *Store) Init() error {
@@ -175,6 +178,9 @@ func readRecord(path string) (*Record, error) {
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, fmt.Errorf("enregistrement illisible %s : %v (déplacez le fichier hors de ce dossier)", path, err)
 	}
+	// Le nom du fichier fait foi : l'ID sert à construire des chemins, et le
+	// contenu est modifiable par tout le groupe tack.
+	r.ID = strings.TrimSuffix(filepath.Base(path), ".json")
 	r.fileOwner = ownerOf(info)
 	return &r, nil
 }

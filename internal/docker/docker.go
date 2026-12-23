@@ -149,6 +149,64 @@ func ParseComposePS(out []byte) ([]Container, error) {
 	}
 }
 
+// Usage est la charge d'un conteneur à un instant.
+type Usage struct {
+	Name string
+	// CPU est un pourcentage d'un cœur : il peut dépasser 100.
+	CPU    float64
+	Memory int64
+}
+
+// Stats mesure la charge des conteneurs names. L'appel dure une à deux
+// secondes : Docker compare deux mesures.
+func Stats(ctx context.Context, names []string) ([]Usage, error) {
+	out, err := run(ctx, "", nil, append([]string{"stats", "--no-stream", "--format", "{{json .}}"}, names...)...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStats(out)
+}
+
+// ParseStats lit la sortie de « docker stats », un objet JSON par ligne.
+func ParseStats(out []byte) ([]Usage, error) {
+	var usages []Usage
+	dec := json.NewDecoder(bytes.NewReader(out))
+	for {
+		var raw struct{ Name, CPUPerc, MemUsage string }
+		err := dec.Decode(&raw)
+		if errors.Is(err, io.EOF) {
+			return usages, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("sortie de docker stats illisible : %w", err)
+		}
+		// « -- » : le conteneur vient de s'arrêter.
+		cpu, cpuErr := strconv.ParseFloat(strings.TrimSuffix(raw.CPUPerc, "%"), 64)
+		used, _, _ := strings.Cut(raw.MemUsage, " / ")
+		memory, memErr := parseSize(used)
+		if cpuErr != nil || memErr != nil {
+			continue
+		}
+		usages = append(usages, Usage{Name: raw.Name, CPU: cpu, Memory: memory})
+	}
+}
+
+// sizeUnits va du suffixe le plus long au plus court : « B » les termine tous.
+var sizeUnits = []struct {
+	suffix string
+	bytes  float64
+}{{"KiB", 1 << 10}, {"MiB", 1 << 20}, {"GiB", 1 << 30}, {"TiB", 1 << 40}, {"kB", 1e3}, {"MB", 1e6}, {"GB", 1e9}, {"TB", 1e12}, {"B", 1}}
+
+func parseSize(s string) (int64, error) {
+	for _, u := range sizeUnits {
+		if number, ok := strings.CutSuffix(s, u.suffix); ok {
+			n, err := strconv.ParseFloat(number, 64)
+			return int64(n * u.bytes), err
+		}
+	}
+	return 0, fmt.Errorf("taille illisible « %s »", s)
+}
+
 // ContainerState est l'état d'un conteneur selon docker inspect.
 type ContainerState struct {
 	Status string `json:"Status"`

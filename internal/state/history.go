@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Les fonctions de ce fichier lisent un historique trié du plus récent au
@@ -50,6 +51,38 @@ func lastSucceededDeploy(records []*Record, excludeTag string) *Record {
 		}
 	}
 	return nil
+}
+
+// RollbackChoices liste les versions qu'un rollback manuel peut restaurer, une
+// fois chacune, sans celle en production. La première est la cible par défaut.
+func RollbackChoices(records []*Record) []*Record {
+	live, _ := LiveVersion(records)
+	seen := map[string]bool{live: true}
+	var choices []*Record
+	for _, r := range records {
+		if r.Kind == KindDeploy && r.Status == StatusSucceeded && !seen[r.Tag] {
+			seen[r.Tag] = true
+			choices = append(choices, r)
+		}
+	}
+	return choices
+}
+
+// LiveSince renvoie la date depuis laquelle la version en production l'est
+// sans interruption, zéro s'il n'y en a pas.
+func LiveSince(records []*Record) time.Time {
+	live, _ := LiveVersion(records)
+	var since time.Time
+	for i, r := range records {
+		tag, _ := LiveVersion(records[i:])
+		if tag == "" || tag != live {
+			break
+		}
+		if since = r.StartedAt; r.FinishedAt != nil {
+			since = *r.FinishedAt
+		}
+	}
+	return since
 }
 
 // FindRollbackTarget renvoie la cible d'un rollback manuel : le deploy

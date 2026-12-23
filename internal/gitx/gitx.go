@@ -9,7 +9,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Source est la version du code à déployer.
@@ -77,6 +80,52 @@ func Inspect(ctx context.Context, dir string) (Source, error) {
 	}
 	src.Dirty = status != ""
 	return src, nil
+}
+
+// Commit est un commit du projet.
+type Commit struct {
+	SHA     string
+	Subject string
+	When    time.Time
+}
+
+// ShortSHA renvoie les 7 premiers caractères du SHA.
+func (c Commit) ShortSHA() string { return c.SHA[:min(7, len(c.SHA))] }
+
+var shaRe = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
+
+// Since renvoie les commits de HEAD absents de sha, du plus récent au plus
+// ancien : limit au plus, et leur nombre total.
+func Since(ctx context.Context, dir, sha string, limit int) ([]Commit, int, error) {
+	// sha vient de l'historique : il ne doit pas pouvoir devenir une option.
+	if !shaRe.MatchString(sha) {
+		return nil, 0, fmt.Errorf("SHA invalide « %s »", sha)
+	}
+	count, err := git(ctx, dir, "rev-list", "--count", sha+"..HEAD")
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := strconv.Atoi(count)
+	if err != nil || total == 0 {
+		return nil, 0, err
+	}
+	out, err := git(ctx, dir, "-c", "log.showSignature=false", "log", "--max-count="+strconv.Itoa(limit), "--format=%H%x00%ct%x00%s", sha+"..HEAD")
+	if err != nil {
+		return nil, 0, err
+	}
+	var commits []Commit
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.SplitN(line, "\x00", 3)
+		if len(fields) != 3 {
+			return nil, 0, fmt.Errorf("sortie de git log illisible : %q", line)
+		}
+		seconds, err := strconv.ParseInt(fields[1], 10, 64)
+		if err != nil {
+			return nil, 0, fmt.Errorf("date de commit illisible : %w", err)
+		}
+		commits = append(commits, Commit{SHA: fields[0], Subject: fields[2], When: time.Unix(seconds, 0)})
+	}
+	return commits, total, nil
 }
 
 // Pull met à jour la branche courante depuis remote en avance rapide

@@ -255,3 +255,17 @@ func TestFailedDockerCommandReportsLastStderrLine(t *testing.T) {
 		})
 	}
 }
+
+func TestParseStats(t *testing.T) {
+	got, err := docker.ParseStats([]byte(`{"Name":"api","CPUPerc":"112.50%","MemUsage":"184.5MiB / 7.6GiB"}
+{"Name":"gone","CPUPerc":"--","MemUsage":"-- / --"}
+{"Name":"db","CPUPerc":"0.00%","MemUsage":"2GiB / 7.6GiB"}
+`))
+	want := []docker.Usage{{Name: "api", CPU: 112.5, Memory: 193462272}, {Name: "db", Memory: 2 << 30}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("parseStats() = %+v, %v", got, err)
+	}
+	if _, err := docker.ParseStats([]byte("oups")); err == nil {
+		t.Error("une sortie illisible doit être une erreur")
+	}
+}

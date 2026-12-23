@@ -59,15 +59,24 @@ func (r *Record) Author() string {
 	if r.Origin != OriginUser {
 		author += " (" + r.Origin + ")"
 	}
-	writer := r.TriggeredBy
-	if r.RecoveredBy != "" {
-		writer = r.RecoveredBy
-		if writer != r.TriggeredBy {
-			author += " (clos par @" + writer + ")"
-		}
+	if r.RecoveredBy != "" && r.RecoveredBy != r.TriggeredBy {
+		author += " (clos par @" + r.RecoveredBy + ")"
 	}
-	if r.fileOwner != "" && r.fileOwner != writer {
-		author += " (⚠ fichier écrit par @" + r.fileOwner + ")"
+	if writer := r.UnexpectedWriter(); writer != "" {
+		author += " (⚠ fichier écrit par @" + writer + ")"
 	}
 	return author
+}
+
+// UnexpectedWriter renvoie le propriétaire du fichier s'il n'est pas celui que
+// l'enregistrement annonce, sinon "".
+func (r *Record) UnexpectedWriter() string {
+	expected := r.TriggeredBy
+	if r.RecoveredBy != "" {
+		expected = r.RecoveredBy
+	}
+	if r.Origin == "" || r.fileOwner == expected {
+		return ""
+	}
+	return r.fileOwner
 }

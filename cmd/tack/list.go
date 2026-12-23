@@ -17,7 +17,7 @@ func cmdList(args []string, stdout, stderr io.Writer) int {
 	if _, code, ok := f.parse(args, 0, stdout, stderr); !ok {
 		return code
 	}
-	projects, err := inventory.Collect(context.Background(), state.Root(), *scanDir)
+	projects, err := inventory.Collect(context.Background(), inventory.Sources{Root: state.Root(), ScanDir: *scanDir})
 	if err != nil {
 		fmt.Fprintf(stdout, "✗ %v\n", err)
 		return engine.ExitFailed

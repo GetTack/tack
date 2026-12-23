@@ -70,4 +70,6 @@ La signature ne protège pas contre le rejeu. Pour vous en protéger, refusez un
 
 ### Installation
 
+`tack update` refuse toute version que la clé de publication, inscrite dans le binaire, n'a pas signée. Il vérifie aussi que le binaire reçu annonce la version demandée : une ancienne version signée ne peut pas passer pour une nouvelle. Les redirections hors HTTPS sont refusées. L'interface interroge `github.com` à chaque ouverture, sans rien envoyer sur le serveur ni ses projets ; `TACK_NO_UPDATE_CHECK=1` désactive cette recherche.
+
 `curl -fsSL https://tack.naosis.me/install.sh | sh` fait confiance à `tack.naosis.me` et à GitHub. Le script vérifie la somme SHA-256 des binaires et, si `minisign` est installé, la signature de `SHA256SUMS`. Pour ne faire confiance à aucun des deux, lisez le script et vérifiez sa signature avant de l'exécuter, ou installez à la main : voir le [README](README.md#installation-manuelle).

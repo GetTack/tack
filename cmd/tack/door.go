@@ -43,7 +43,7 @@ func cmdDoor(args []string, stdout, stderr io.Writer) int {
 	d, err := door.Open(door.Config{
 		Listen:    spec.Listen,
 		Protocols: spec.Protocols,
-		Socket:    engine.DoorSocket(store),
+		Socket:    store.DoorSocket(),
 		Port:      p.Release.Ports[state.LiveSlot(records)],
 	}, func(format string, args ...any) {
 		fmt.Fprintf(stdout, "%s %s\n", time.Now().Format(time.RFC3339), fmt.Sprintf(format, args...))

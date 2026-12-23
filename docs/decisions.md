@@ -53,7 +53,7 @@ Ce document recense les points où l'implémentation précise ou modifie la spé
 
 ## Commandes
 
-40. **`tack deploy`** est la seule façon de déployer, à la main comme en CI. `tack` sans commande affiche l'aide dans un terminal et refuse ailleurs (code 4) ; suivi d'options (`tack --pull`), il refuse toujours et indique la bonne commande. Il ouvrira plus tard une interface : un même mot ne doit pas déployer ici et ouvrir un écran là.
+40. **`tack deploy`** est la seule façon de déployer, à la main comme en CI. `tack` sans commande ouvre l'interface dans un terminal et refuse ailleurs (code 4) ; suivi d'options (`tack --pull`), il refuse toujours et indique la bonne commande.
 41. **`config_path`** est ajouté aux enregistrements : le chemin absolu de `tack.yml`. Les anciens enregistrements restent lisibles ; `tack list` affiche alors `-` pour le dossier, jusqu'au prochain déploiement ou avec `--scan`.
 42. **`tack list`** ne compte que les conteneurs de la section `compose`. Avec `release`, ils sont lancés par le script `start` : tack ne sait pas les nommer et affiche `-`. Un projet illisible est signalé sans masquer les autres.
 43. **`tack list --scan`** explore quatre niveaux, sans suivre les liens symboliques ni entrer dans les dossiers cachés, `node_modules` et `vendor`. L'historique étant rangé par nom, deux dossiers de même nom sont signalés.
@@ -63,6 +63,15 @@ Ce document recense les points où l'implémentation précise ou modifie la spé
 44. **`triggered_by` est le compte effectif du processus**, pas `$USER`, que chacun choisit. Un compte absent de `/etc/passwd` s'affiche `uid:N` : sans cgo, Go se rabattrait sinon sur `$USER`. `sudo -u deployer` donne `deployer` : `$SUDO_USER` serait aussi falsifiable.
 45. **`origin`** est séparé du compte : `user`, ou `ci` si `$CI` est défini. Un enregistrement sans `origin` est antérieur et s'affiche « non vérifié ».
 46. **Propriétaire du fichier** : l'historique est modifiable par le groupe `tack`, mais seul root peut donner un fichier à un autre compte. Un propriétaire différent de l'auteur est donc signalé. La reprise d'un orphelin réécrit son fichier : `recovered_by` note le compte qui l'a fait. Un compte supprimé depuis déclenche aussi l'alerte, avec `uid:N`.
+
+## Interface et mise à jour
+
+47. **L'interface ne déploie pas elle-même** : elle lance `tack deploy` ou `tack rollback --yes` dans une session séparée, puis suit l'enregistrement et le log. La quitter, ou perdre la connexion SSH, n'arrête donc pas un déploiement. Déployer demande toujours de passer par le plan.
+48. **Interrompre depuis l'interface** envoie un SIGINT après confirmation, une seule fois, et jamais pendant un retour en arrière : un second signal le couperait.
+49. **Tout texte affiché est nettoyé** (`internal/tui/canvas.go`) : un log ou un message de commit ne peut pas envoyer de séquence au terminal.
+50. **L'ID d'un enregistrement vient du nom de son fichier**, pas de son contenu, qui est modifiable par le groupe `tack` et sert à construire des chemins. L'interface affiche le chemin de `tack.yml` avant de déployer, car ce chemin vient aussi de l'historique.
+51. **`tack update`** vérifie la signature minisign en Go : exiger `minisign` aurait poussé à s'en passer. Le numéro de version n'étant pas signé, le binaire est lancé avec `version` avant de remplacer l'ancien. Rien ne se met à jour tout seul.
+52. **Bubble Tea v2** dessine l'interface. Elle demande Go 1.26 pour compiler, ce qui ne change rien pour un binaire publié.
 
 ## Question ouverte
 

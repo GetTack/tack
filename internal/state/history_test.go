@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gettack/tack/internal/state"
 )
@@ -290,5 +291,28 @@ func TestDeployedTagsListsDeployTagsNewestFirstWithoutDuplicates(t *testing.T) {
 	want := []string{"c3d4e5f", "d4e5f60", "b2c3d4e", "a1b2c3d"}
 	if got := state.DeployedTags(records); !reflect.DeepEqual(got, want) {
 		t.Errorf("DeployedTags() = %q, attendu %q", got, want)
+	}
+}
+
+func TestRollbackChoicesListsEachOtherVersionOnce(t *testing.T) {
+	live := deploy("5", state.StatusSucceeded, "ccccccc")
+	records := []*state.Record{live, deploy("4", state.StatusFailed, "ddddddd"), deploy("3", state.StatusSucceeded, "bbbbbbb"), deploy("2", state.StatusSucceeded, "bbbbbbb"), deploy("1", state.StatusSucceeded, "aaaaaaa")}
+	if got := ids(state.RollbackChoices(records)); !slices.Equal(got, []string{"3", "1"}) {
+		t.Errorf("RollbackChoices() = %v", got)
+	}
+}
+
+func TestLiveSinceSpansFailedAttempts(t *testing.T) {
+	at := func(r *state.Record, hour int) *state.Record {
+		r.StartedAt = time.Date(2026, 1, 1, hour, 0, 0, 0, time.UTC)
+		return r
+	}
+	first := at(deploy("2", state.StatusSucceeded, "bbbbbbb"), 2)
+	records := []*state.Record{at(rolledBack("4", "ddddddd", first), 4), at(deploy("3", state.StatusFailed, "ccccccc"), 3), first, at(deploy("1", state.StatusSucceeded, "aaaaaaa"), 1)}
+	if got := state.LiveSince(records); got.Hour() != 2 {
+		t.Errorf("LiveSince() = %v", got)
+	}
+	if !state.LiveSince(nil).IsZero() {
+		t.Error("sans version en production, la date doit être nulle")
 	}
 }
