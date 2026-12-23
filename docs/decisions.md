@@ -120,6 +120,12 @@ This document lists the points where the implementation clarifies or changes the
 
 76. **`tack update` restarts the services of `tack follow`**, but never one that was stopped, nor `tack door`, which carries the traffic.
 
+## Usage without Docker
+
+77. **An app is found by the port where it answers**: that of the live slot, or that of the last network check when it targets this machine. tack never guesses from a name. The container that publishes this port is measured, otherwise the process that listens on it with its descendants.
+78. **Not by its systemd unit**: an app started by `tack follow` shares the unit of `tack follow`, and pm2 puts every app in its own.
+79. **Linux only**, by reading `/proc`: no dependency, no external program. Elsewhere, the interface says so.
+
 ## Open question
 
 - **Rollback from a git worktree** at the target SHA, so that the rollback uses the compose files of the old version. Outside the MVP. To be brought forward if the compose files change often.

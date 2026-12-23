@@ -194,7 +194,7 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 		drawRoute(c, 2, y, p)
 		y++
 	}
-	y = m.drawContainers(c, p, 2, y+1, min(5, bottom-9), [3]int{18, 30, 39}) + 1
+	y = m.drawContainers(c, p, 2, y+1, min(5, bottom-9), x-2, [3]int{18, 30, 39}) + 1
 	switch {
 	case y >= bottom:
 	case p.SourceErr != nil:
@@ -242,11 +242,10 @@ func portSuffix(port int) string {
 }
 
 // drawContainers liste au plus room conteneurs et renvoie la ligne suivante.
-// columns place l'état, le CPU et la mémoire.
-func (m *model) drawContainers(c *canvas, p *inventory.Project, x, y, room int, columns [3]int) int {
+// columns place l'état, le CPU et la mémoire ; end borne un message.
+func (m *model) drawContainers(c *canvas, p *inventory.Project, x, y, room, end int, columns [3]int) int {
 	if p.Containers == nil {
-		c.put(x, y, "no containers tracked", dim)
-		return y + 1
+		return m.drawApp(c, p, x, y, room, end, columns)
 	}
 	list := p.Containers.List
 	if len(list) == 0 {
@@ -355,10 +354,14 @@ func (m *model) drawLower(c *canvas, p *inventory.Project, x, top int) {
 func (m *model) drawUsage(c *canvas, p *inventory.Project, x, y, room int) {
 	history := m.usages[p.Name]
 	switch {
-	case len(running(p)) == 0:
-		c.put(2, y, "no running containers to measure", dim)
+	case !measurable(p):
+		if p.Containers == nil && p.LiveTag != "" && p.Config != nil && p.Config.Compose == nil {
+			c.putWrapped(2, y, x-4, room, "tack does not know where this app listens: add a tcp or http check on 127.0.0.1 to its steps to measure it.", dim)
+			return
+		}
+		c.put(2, y, "nothing running to measure", dim)
 		return
-	case len(history) == 0 && m.usageErrs[p.Name] != nil:
+	case (len(history) == 0 || p.Containers == nil) && m.usageErrs[p.Name] != nil:
 		c.put(2, y, cut(m.usageErrs[p.Name].Error(), x-4), warn)
 		return
 	case len(history) == 0:

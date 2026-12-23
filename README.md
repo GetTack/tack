@@ -345,6 +345,8 @@ Options: `-f/--file`, `--pull`, `--allow-dirty`, `--wait <duration>`, `--every <
 
 `tack` shows every project on the server: live version, commits to deploy, containers and their usage, latest deployments and who started them. From there you can deploy (`d`), roll back (`r`), stop a project (`x`) and read the logs (`l`); `?` lists the keys. It needs a terminal of at least 80 × 24.
 
+CPU and memory are measured for the containers of the `compose` section. For any other app, tack looks at the port where the live version answers: that of `release.ports`, or that of the last `tcp` or `http` check on `127.0.0.1`. It measures the container that publishes this port, or the process that listens on it and its children (Linux only). An app that runs under another account needs `sudo tack`.
+
 Deploying always goes through the plan, then a confirmation. The deployment runs separately: quitting the interface or losing the SSH connection does not stop it. `s` looks for projects never deployed in a directory.
 
 If the `tack.yml` of a project no longer exists, the interface shows **PROJECT NOT FOUND**, with the containers it left running. `x` removes it from the list, after a confirmation, with its history and logs; `tack forget NAME` does the same. This stops nothing and keeps its secrets file. If you moved the project, deploy it from its new folder instead: its history follows.

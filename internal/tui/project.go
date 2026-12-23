@@ -25,11 +25,15 @@ func (m *model) drawProject(c *canvas) {
 	}
 	c.right(2, cutPath(p.Dir(), c.w-50), dim)
 	m.drawSlots(c, p)
-	c.put(2, 7, "Containers", dim)
+	title := "Containers"
+	if p.Containers == nil {
+		title = "App"
+	}
+	c.put(2, 7, title, dim)
 	c.put(26, 7, "State", dim)
 	c.put(42, 7, "CPU", dim)
 	c.put(52, 7, "Memory", dim)
-	y := m.drawContainers(c, p, 2, 8, max(3, c.h/6), [3]int{26, 42, 52}) + 1
+	y := m.drawContainers(c, p, 2, 8, max(3, c.h/6), c.w-2, [3]int{26, 42, 52}) + 1
 
 	c.put(2, y, "Latest deployments", dim)
 	c.put(63, y, "Started by", dim)

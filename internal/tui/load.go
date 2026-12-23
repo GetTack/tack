@@ -102,7 +102,7 @@ func (m *model) wantedLog() *state.Record {
 }
 
 func (m *model) showsUsage() bool {
-	return (m.screen == screenHome || m.screen == screenProject) && len(running(m.current())) > 0
+	return (m.screen == screenHome || m.screen == screenProject) && measurable(m.current())
 }
 
 // running renvoie les noms des conteneurs de p qui tournent.
@@ -216,11 +216,11 @@ func (m *model) setLog(msg logMsg) {
 
 func (m *model) loadUsage(p *inventory.Project) tea.Cmd {
 	m.loadingUsage = true
-	name, containers := p.Name, running(p)
+	name, containers, port := p.Name, running(p), p.LivePort()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), usageTimeout)
 		defer cancel()
-		usages, err := docker.Stats(ctx, containers)
+		usages, err := measure(ctx, containers, port)
 		return usageMsg{project: name, usages: usages, err: err}
 	}
 }

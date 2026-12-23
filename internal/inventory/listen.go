@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gettack/tack/internal/config"
+	"github.com/gettack/tack/internal/state"
 )
 
 // Listener est une adresse où le projet reçoit du trafic sur ce serveur.
@@ -60,6 +61,24 @@ func (p *Project) CheckedAddress() string {
 		}
 	}
 	return ""
+}
+
+// LivePort renvoie le port local où répond la version en production, 0 s'il
+// est inconnu ou si la section compose dit déjà quoi mesurer.
+func (p *Project) LivePort() int {
+	if p.Config == nil || p.Config.Compose != nil || p.LiveTag == "" {
+		return 0
+	}
+	if r := p.Config.Release; r != nil && r.Ports[state.LiveSlot(p.Records)] != 0 {
+		return r.Ports[state.LiveSlot(p.Records)]
+	}
+	host, port, err := net.SplitHostPort(p.CheckedAddress())
+	ip := net.ParseIP(host)
+	if err != nil || host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return 0
+	}
+	n, _ := strconv.Atoi(port)
+	return n
 }
 
 func checkAddress(c *config.Check) string {

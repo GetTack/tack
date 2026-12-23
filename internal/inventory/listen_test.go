@@ -9,6 +9,7 @@ import (
 
 	"github.com/gettack/tack/internal/config"
 	"github.com/gettack/tack/internal/docker"
+	"github.com/gettack/tack/internal/state"
 	"github.com/gettack/tack/internal/testutil"
 )
 
@@ -51,5 +52,32 @@ func TestCheckedAddressNeverShowsTheWholeURL(t *testing.T) {
 	}
 	if got := loaded(t, plain("shop")).CheckedAddress(); got != "" {
 		t.Errorf("sans check : %q", got)
+	}
+}
+
+func TestLivePortIsTheOneOfTheLiveVersion(t *testing.T) {
+	step := func(check string) string {
+		return "version: 1\nname: shop\nsteps: [{name: a, run: x, check: {" + check + "}}]\n"
+	}
+	release := "version: 1\nname: shop\nrelease: {ports: [3001, 3002], start: a, switch: b, stop: c, check: {tcp: {}}}\nsteps: [{uses: release}]\n"
+	for _, tc := range []struct {
+		yml, slot string
+		want      int
+	}{
+		{release, "a", 3001},
+		{release, "b", 3002},
+		{step("tcp: {port: 8080}"), "", 8080},
+		{step("http: {url: 'http://localhost:8081/health'}"), "", 8081},
+		{step("http: {url: 'https://shop.example.com:8443/'}"), "", 0},
+		{plain("shop"), "", 0},
+	} {
+		p := loaded(t, tc.yml)
+		if p.LivePort() != 0 {
+			t.Error("rien n'est en production")
+		}
+		p.SetRecords([]*state.Record{{ID: "1", Kind: state.KindDeploy, Status: state.StatusSucceeded, Tag: "a", Slot: tc.slot}})
+		if got := p.LivePort(); got != tc.want {
+			t.Errorf("LivePort() = %d, attendu %d\n%s", got, tc.want, tc.yml)
+		}
 	}
 }

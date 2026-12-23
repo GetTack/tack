@@ -169,6 +169,15 @@ func Leftovers(ctx context.Context, dir string) ([]string, error) {
 	return strings.Fields(string(out)), nil
 }
 
+// PublishedOn renvoie les conteneurs qui publient le port TCP port du serveur.
+func PublishedOn(ctx context.Context, port int) ([]string, error) {
+	out, err := run(ctx, "", nil, "ps", "--filter", fmt.Sprintf("publish=%d/tcp", port), "--format", "{{.Names}}")
+	if err != nil {
+		return nil, err
+	}
+	return strings.Fields(string(out)), nil
+}
+
 // Usage est la charge d'un conteneur à un instant.
 type Usage struct {
 	Name string
