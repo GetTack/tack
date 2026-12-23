@@ -13,6 +13,26 @@ import (
 	"time"
 )
 
+// freeAddress renvoie une adresse libre en TCP et en UDP. Windows réserve des
+// plages de ports différentes pour chacun : être libre en TCP ne suffit pas.
+func freeAddress(t *testing.T) string {
+	t.Helper()
+	for range 100 {
+		udp, err := net.ListenPacket("udp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Un port refusé reste pris jusqu'au retour : le système en donne un autre.
+		defer udp.Close()
+		if tcp, err := net.Listen("tcp", udp.LocalAddr().String()); err == nil {
+			tcp.Close()
+			return udp.LocalAddr().String()
+		}
+	}
+	t.Fatal("aucun port libre en TCP et en UDP")
+	return ""
+}
+
 // openTest ouvre une porte TCP et UDP sur un même port libre.
 func openTest(t *testing.T) (*Door, Config) {
 	t.Helper()
@@ -21,13 +41,7 @@ func openTest(t *testing.T) (*Door, Config) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	listen := l.Addr().String()
-	l.Close()
-	cfg := Config{Listen: listen, Protocols: []string{TCP, UDP}, Socket: filepath.Join(dir, "door.sock")}
+	cfg := Config{Listen: freeAddress(t), Protocols: []string{TCP, UDP}, Socket: filepath.Join(dir, "door.sock")}
 	d, err := Open(cfg, t.Logf)
 	if err != nil {
 		t.Fatal(err)
