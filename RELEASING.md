@@ -23,7 +23,7 @@ The binaries are built and published by GoReleaser (`.goreleaser.yaml`) when a `
 
 ## For each version
 
-1. Check that `make test lint` passes and that CI on `main` is green.
+1. Check that `make test lint` passes **on a Mac** and that CI on `main` is green. CI does not run on macOS at each push, only once a week (`gh workflow run macos.yml` to run it now).
 2. Tag and push:
 
    ```sh
