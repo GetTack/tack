@@ -38,7 +38,7 @@ The binaries are built and published by GoReleaser (`.goreleaser.yaml`) when a `
    minisign -S -s tack.key -m install.sh install.ps1    # produces the two .minisig files
    ```
 
-5. Check the result on a clean machine:
+5. Run the `published` workflow (`gh workflow run published.yml`): it installs the public version on Linux, macOS and Windows. Then check the result on a clean machine:
 
    ```sh
    curl -fsSL https://tack.naosis.me/install.sh | sh -s -- --version 0.1.0
