@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -158,6 +159,13 @@ func irreversible(steps []config.Step) []string {
 }
 
 func (m *model) drawDeploy(c *canvas) {
+	if m.pending != nil {
+		left := max(1, int(math.Ceil(m.pending.at.Sub(m.now).Seconds())))
+		c.put(2, 2, fmt.Sprintf("Départ en root dans %d s", left), bold)
+		c.putWrapped(2, 4, c.w-4, 3, "! Une étape mal écrite aurait tous les droits sur ce serveur. Un compte du groupe tack limite les dégâts.", warn)
+		drawKeys(c, hint{"Échap", "annuler"})
+		return
+	}
 	r := m.record()
 	if r == nil {
 		m.drawLaunching(c)
@@ -209,7 +217,7 @@ func (m *model) drawVerdict(c *canvas, x int, r *state.Record) {
 }
 
 // drawLaunching couvre le temps où la commande n'a pas encore d'enregistrement,
-// et ses refus : verrou détenu, configuration invalide, exécution en root.
+// et ses refus : verrou détenu ou configuration invalide.
 func (m *model) drawLaunching(c *canvas) {
 	run := m.runs[m.current().Name]
 	switch {

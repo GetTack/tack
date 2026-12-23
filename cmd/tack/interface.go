@@ -27,8 +27,9 @@ func openInterface(allowRoot bool, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	root := os.Geteuid() == 0
 	wantsUpdate, err := tui.Run(tui.Options{
-		Root: state.Root(), ConfigPath: configPath, Executable: exe, Version: version, AllowRoot: allowRoot,
+		Root: state.Root(), ConfigPath: configPath, Executable: exe, Version: version, AllowRoot: allowRoot || root, WarnRoot: root && !allowRoot,
 		Identity: state.CurrentAccount() + "@" + host, Latest: latestVersion(),
 	}, stdout)
 	if err != nil || !wantsUpdate {

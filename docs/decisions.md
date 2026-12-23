@@ -7,7 +7,7 @@ Ce document recense les points où l'implémentation précise ou modifie la spé
 1. **Budget du rollback.** `timeout` borne les étapes principales. Le rollback a son propre budget, de même durée : sinon, un rollback déclenché par le délai global n'aurait plus de temps pour s'exécuter. La spec disait « rollback compris ».
 2. **Cible du rollback automatique.** C'est la version réellement en production d'après l'historique : dernier deploy `SUCCEEDED`, cible d'un deploy `ROLLED_BACK` ou d'un rollback manuel réussi, selon le plus récent. Elle n'est retenue que si elle diffère du tag déployé. À défaut, tack prend le dernier deploy `SUCCEEDED` d'un autre tag. La spec disait seulement « dernier deploy SUCCEEDED ».
 3. **Erreur Git en préparation** (pas un dépôt, arbre modifié, divergence, mauvaise branche) : code 1, sans enregistrement.
-4. **Exécution en root refusée** : code 4.
+4. **Exécution en root** : `deploy` et `rollback` préviennent et attendent 5 secondes, le temps d'annuler (code 6), même sans terminal. `--allow-root` supprime l'attente. `door`, qui tourne en permanence sans avoir besoin de root, le refuse sans cette option (code 4).
 5. **Signaux pendant un rollback** : le premier avertit, le second arrête de force. Ils sont comptés depuis le début du rollback.
 6. **État attendu par défaut** : `running` pour `compose.health`, `check.container.state` et `check.compose.state`.
 

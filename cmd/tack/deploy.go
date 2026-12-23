@@ -33,8 +33,8 @@ func cmdDeploy(args []string, stdout, stderr io.Writer) int {
 	if _, code, ok := f.parse(args, 0, stdout, stderr); !ok {
 		return code
 	}
-	if f.refuseRoot(stdout) {
-		return engine.ExitConfig
+	if !f.acceptRoot(stdout) {
+		return engine.ExitAborted
 	}
 	f.opts.ConfigPath = f.file
 	f.opts.Console = stdout
@@ -92,8 +92,8 @@ func cmdRollback(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return code
 	}
-	if f.refuseRoot(stdout) {
-		return engine.ExitConfig
+	if !f.acceptRoot(stdout) {
+		return engine.ExitAborted
 	}
 	if len(positional) == 1 {
 		opts.Ref = positional[0]

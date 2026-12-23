@@ -17,6 +17,13 @@ func (m *model) press(msg tea.KeyPressMsg) tea.Cmd {
 	if m.input != nil {
 		return m.typeInput(k, msg.Key().Text)
 	}
+	if m.pending != nil {
+		if k == "esc" || k == "ctrl+c" || k == "q" {
+			m.pending = nil
+			return m.show(m.parent())
+		}
+		return nil
+	}
 	if m.help {
 		m.help = false
 		return nil
@@ -242,13 +249,32 @@ func (m *model) start(args ...string) tea.Cmd {
 		// Juste après la sous-commande : « -- » termine les options.
 		args = slices.Insert(args, 1, "--allow-root")
 	}
-	r, err := launch(m.opts.Executable, p.Name, p.Dir(), args...)
-	m.followed, m.launchErr = "", err
-	if err != nil {
+	m.pending = &pendingRun{project: p.Name, dir: p.Dir(), args: args, at: m.now}
+	if m.opts.WarnRoot {
+		m.pending.at = time.Now().Add(rootDelay)
 		return m.show(screenDeploy)
 	}
-	m.runs[p.Name] = r
-	return tea.Batch(r.wait, m.show(screenDeploy))
+	return tea.Batch(m.launchPending(), m.show(screenDeploy))
+}
+
+// launchPending lance la commande en attente quand son délai est passé.
+func (m *model) launchPending() tea.Cmd {
+	next := m.pending
+	if next == nil || m.now.Before(next.at) {
+		return nil
+	}
+	m.pending = nil
+	if p := m.current(); p == nil || p.Name != next.project {
+		// Le projet a disparu de l'écran : l'utilisateur ne le voit plus partir.
+		return nil
+	}
+	r, err := launch(m.opts.Executable, next.project, next.dir, next.args...)
+	m.followed, m.launchErr = "", err
+	if err != nil {
+		return nil
+	}
+	m.runs[next.project] = r
+	return r.wait
 }
 
 func (m *model) follow(id string) tea.Cmd {

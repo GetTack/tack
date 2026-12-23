@@ -22,8 +22,8 @@ func cmdDoor(args []string, stdout, stderr io.Writer) int {
 	if _, code, ok := f.parse(args, 0, stdout, stderr); !ok {
 		return code
 	}
-	if f.refuseRoot(stdout) {
-		return engine.ExitConfig
+	if code, refused := f.refuseRoot(stdout); refused {
+		return code
 	}
 	p, store, records, code := loadHistory(f.file, stdout)
 	if code != 0 {

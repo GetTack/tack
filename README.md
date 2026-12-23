@@ -308,7 +308,7 @@ Déployer passe toujours par le plan, puis une confirmation. Le déploiement tou
 | 1 | `FAILED` : échec sans rollback, refus Git, aucune version précédente |
 | 2 | `ROLLED_BACK` : échec ou interruption, puis retour réussi |
 | 3 | `ROLLBACK_FAILED` : **intervention manuelle requise** |
-| 4 | configuration invalide, commande manquante ou inconnue, exécution en root refusée |
+| 4 | configuration invalide, commande manquante ou inconnue, `tack door` en root |
 | 5 | verrou détenu par un autre déploiement (`--wait 5m` pour attendre) |
 | 6 | `ABORTED` : interrompu avant l'activation |
 | 10 | erreur interne, par exemple un historique impossible à écrire |
@@ -411,7 +411,7 @@ La section `release` fait du blue-green avec la porte de tack ou avec votre prop
 À lire avant d'installer tack : [SECURITY.md](SECURITY.md). En bref :
 - `tack.yml` exécute des commandes : pousser sur la branche déployée revient à exécuter du code sur le serveur. Protégez cette branche.
 - Être membre du groupe `docker` équivaut à être root.
-- tack refuse de s'exécuter en root, sauf avec `--allow-root`.
+- En root, tack prévient et attend 5 secondes avant de déployer ; `--allow-root` supprime cette attente.
 
 ## Développement
 

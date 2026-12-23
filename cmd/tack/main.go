@@ -47,7 +47,7 @@ Options :
   --allow-dirty        accepte des fichiers suivis modifiés
   --wait DURÉE         attend la libération du verrou (ex. 5m)
   --no-notify          n'envoie aucune notification
-  --allow-root         autorise l'exécution en root
+  --allow-root         exécute en root sans attendre ; requis pour door
   -v                   affiche toute la sortie des commandes (par défaut en CI)
   -y, --yes            ne demande pas de confirmation
   -n N                 nombre de déploiements listés (history)
@@ -209,15 +209,6 @@ func (f *flags) parse(args []string, maxArgs int, stdout, stderr io.Writer) (pos
 // verbose : -v, ou par défaut en CI, où rien ne doit être replié.
 func (f *flags) verboseOutput() bool {
 	return f.verbose || os.Getenv("CI") != ""
-}
-
-// refuseRoot refuse l'exécution d'étapes en root sans --allow-root.
-func (f *flags) refuseRoot(stdout io.Writer) bool {
-	if os.Geteuid() != 0 || f.allowRoot {
-		return false
-	}
-	fmt.Fprintln(stdout, "✗ exécution en root refusée : utilisez un compte membre du groupe tack, ou --allow-root")
-	return true
 }
 
 // deploySignals prépare la réception des interruptions d'un déploiement.

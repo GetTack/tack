@@ -415,6 +415,25 @@ func TestFolderWithoutGitSaysWhatToDo(t *testing.T) {
 	}
 }
 
+func TestRootDeployCanBeCancelled(t *testing.T) {
+	f := open(t, "")
+	f.opts.AllowRoot, f.opts.WarnRoot = true, true
+	f.press("d", "enter")
+	f.Update(tickMsg(time.Now()))
+	f.expect("Départ en root dans 5 s")
+	f.press("esc")
+	f.Update(tickMsg(time.Now().Add(rootDelay)))
+	if f.screen != screenProject || len(f.runs) != 0 {
+		t.Fatal("un déploiement annulé ne doit pas partir")
+	}
+	f.press("d", "enter")
+	f.Update(tickMsg(time.Now().Add(rootDelay)))
+	f.finish()
+	if !strings.HasPrefix(f.called(), "deploy --allow-root -f ") {
+		t.Errorf("commande lancée : %q", f.called())
+	}
+}
+
 func TestForgedAuthorIsShown(t *testing.T) {
 	r := &state.Record{Origin: state.OriginCI, TriggeredBy: "deploy"}
 	c := newCanvas(40, 1)

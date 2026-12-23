@@ -21,7 +21,7 @@ Un membre du groupe `docker` peut lancer un conteneur qui monte `/` du serveur. 
 
 ### Root refusé par défaut
 
-tack refuse de déployer en root (code 4), sauf avec `--allow-root`. Un compte dédié limite les dégâts d'une étape mal écrite.
+En root, tack prévient et attend 5 secondes avant de déployer, le temps d'annuler ; `--allow-root` supprime cette attente. `tack door` refuse root sans `--allow-root`. Un compte dédié limite les dégâts d'une étape mal écrite.
 
 ### Secrets
 

@@ -27,6 +27,7 @@ const (
 const (
 	tickInterval      = 250 * time.Millisecond
 	historyInterval   = 500 * time.Millisecond
+	rootDelay         = 5 * time.Second
 	inventoryInterval = 10 * time.Second
 	usageInterval     = 3 * time.Second
 	// maxUsages borne les mesures gardées par projet, soit un quart d'heure.
@@ -65,6 +66,8 @@ type Options struct {
 	Version    string
 	// AllowRoot transmet --allow-root aux déploiements.
 	AllowRoot bool
+	// WarnRoot fait attendre avant un déploiement, le temps d'annuler.
+	WarnRoot bool
 	// Latest cherche la dernière version publiée, nil pour ne pas chercher.
 	Latest func(context.Context) (string, error)
 	// Identity est « compte@machine ».
@@ -124,7 +127,9 @@ type model struct {
 	runs map[string]*run
 	// followed est l'enregistrement suivi par l'écran de déploiement, "" tant
 	// que la commande ne l'a pas créé.
-	followed  string
+	followed string
+	// pending est la commande qui attend la fin du délai d'annulation en root.
+	pending   *pendingRun
 	launchErr error
 	// confirmStop indique que l'interruption attend une confirmation.
 	confirmStop bool
@@ -142,6 +147,13 @@ type model struct {
 	// Une lecture de chaque sorte à la fois.
 	loadingInventory, loadingHistory, loadingLog, loadingUsage bool
 	inventoryAt, historyAt, logAt, usageAt                     time.Time
+}
+
+// pendingRun est une commande qui partira à l'instant at.
+type pendingRun struct {
+	project, dir string
+	args         []string
+	at           time.Time
 }
 
 // input est une saisie d'une ligne, en bas de l'écran.
@@ -215,7 +227,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		m.tick++
 		m.now = time.Time(msg)
-		return m, tea.Batch(nextTick(), m.refresh())
+		return m, tea.Batch(nextTick(), m.launchPending(), m.refresh())
 	case tea.KeyPressMsg:
 		return m, m.press(msg)
 	case tea.PasteMsg:
