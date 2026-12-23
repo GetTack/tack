@@ -7,8 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +19,7 @@ import (
 
 // Source est la version du code à déployer.
 type Source struct {
+	// SHA est le commit courant, "" si le projet n'est pas dans un dépôt Git.
 	SHA string
 	// Branch est la branche courante, "" si HEAD est détachée.
 	Branch string
@@ -61,22 +64,38 @@ func (e *Error) Error() string {
 	return msg
 }
 
-// explainNoRepository dit quoi faire quand Git ne lit pas dir.
-func explainNoRepository(dir string, err error) error {
-	switch {
-	case strings.Contains(err.Error(), "not a git repository"):
-		return fmt.Errorf("%s n'est pas un dépôt Git, or tack déploie un commit : lancez-y git init, git add puis git commit", dir)
-	case strings.Contains(err.Error(), "dubious ownership"):
+// hasGitDir indique si dir ou un de ses parents contient une entrée .git.
+func hasGitDir(dir string) bool {
+	for {
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); !errors.Is(err, fs.ErrNotExist) {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
+// explainUnreadable dit quoi faire quand Git ne lit pas le dépôt de dir.
+func explainUnreadable(dir string, err error) error {
+	if strings.Contains(err.Error(), "dubious ownership") {
 		return fmt.Errorf("%s appartient à un autre compte et Git refuse de le lire : utilisez ce compte, ou git config --global --add safe.directory %s", dir, dir)
 	}
 	return fmt.Errorf("dépôt Git de %s illisible : %w", dir, err)
 }
 
-// Inspect lit le commit courant, la branche et l'état de l'arbre de dir.
+// Inspect lit le commit courant, la branche et l'état de l'arbre de dir. Hors
+// d'un dépôt Git, il renvoie une Source vide. Un dépôt présent mais illisible
+// est une erreur : il ne doit pas passer pour une absence.
 func Inspect(ctx context.Context, dir string) (Source, error) {
 	var src Source
 	if _, err := git(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
-		return src, explainNoRepository(dir, err)
+		if strings.Contains(err.Error(), "not a git repository") && !hasGitDir(dir) {
+			return src, nil
+		}
+		return src, explainUnreadable(dir, err)
 	}
 	sha, err := git(ctx, dir, "rev-parse", "--verify", "HEAD")
 	if err != nil {

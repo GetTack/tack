@@ -32,7 +32,7 @@ git:
   pull: false # true : fetch + merge --ff-only avant chaque déploiement
 
 steps:
-  # Remplacez les commandes. TACK_TAG vaut le SHA court du commit déployé :
+  # Remplacez les commandes. TACK_TAG vaut le SHA court du commit (la date sans Git) :
   # c'est lui qui doit identifier la version installée (image, dossier…).
   - name: build
     run: echo "construire la version ${TACK_TAG}"

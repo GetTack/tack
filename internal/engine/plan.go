@@ -31,6 +31,8 @@ func Plan(opts DeployOptions) int {
 	case err != nil:
 		con.printf("  source     ✗ %v\n", err)
 		code = ExitFailed
+	case src.SHA == "":
+		con.printf("  source     sans Git : la version portera la date du déploiement\n")
 	default:
 		tag = src.ShortSHA()
 		branch := src.Branch
@@ -43,9 +45,13 @@ func Plan(opts DeployOptions) int {
 			code = ExitFailed
 		}
 	}
-	if opts.Pull || p.Git.Pull {
+	switch {
+	case (opts.Pull || p.Git.Pull) && err == nil && src.SHA == "":
+		con.printf("  git        ✗ %v\n", errPullWithoutGit)
+		code = ExitFailed
+	case opts.Pull || p.Git.Pull:
 		con.printf("  git        fetch + merge --ff-only de %s/%s avant de déployer (tack.yml relu si HEAD change)\n", p.Git.Remote, p.Git.Branch)
-	} else {
+	default:
 		con.printf("  git        sans pull (git.pull: false, sans --pull)\n")
 	}
 

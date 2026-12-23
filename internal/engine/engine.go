@@ -194,7 +194,7 @@ func (s *session) begin(rec *state.Record, notifyVars vars) error {
 	if err := s.lock.SetInfo(state.LockInfo{PID: rec.PID, ID: rec.ID, StartedAt: rec.StartedAt}); err != nil {
 		s.con.warning(fmt.Sprintf("description du verrou non écrite : %v", err))
 	}
-	s.log.Event("", fmt.Sprintf("%s %s · %s (%s) · %s · par %s", rec.Kind, rec.Project, rec.Tag, rec.Branch, rec.Host, rec.Author()))
+	s.log.Event("", fmt.Sprintf("%s %s · %s (%s) · %s · par %s", rec.Kind, rec.Project, rec.Tag, sourceLabel(rec), rec.Host, rec.Author()))
 	s.setupNotifier(notifyVars)
 	for _, o := range s.orphans {
 		s.notify(o)
@@ -301,10 +301,16 @@ func (s *session) close() {
 }
 
 // newRecord prépare un enregistrement RUNNING.
+// newRecord prépare un enregistrement. Sans tag (pas de dépôt Git), la version
+// porte l'ID de l'enregistrement : la date, unique dans le projet.
 func (s *session) newRecord(kind, sha, tag, branch string) *state.Record {
 	now := time.Now()
+	id := s.store.NewID(now, tag)
+	if tag == "" {
+		tag = id
+	}
 	return &state.Record{
-		ID:          s.store.NewID(now, tag),
+		ID:          id,
 		Project:     s.proj.Name,
 		ConfigPath:  s.proj.Path,
 		Kind:        kind,

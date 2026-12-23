@@ -399,19 +399,48 @@ func TestInvalidConfigShowsTheReason(t *testing.T) {
 	}
 }
 
-func TestFolderWithoutGitSaysWhatToDo(t *testing.T) {
+func TestProjectWithoutGit(t *testing.T) {
 	f := open(t, "")
 	dir := t.TempDir()
 	testutil.WriteFile(t, filepath.Join(dir, "tack.yml"), strings.Replace(releaseConfig, "shop", "neuf", 1))
 	f.extra = []string{filepath.Join(dir, "tack.yml")}
 	f.reload()
-	f.press("g")
-	f.expect("aucune version en ligne", "dépôt")
+	f.press("g", "d")
+	f.expect("tack › neuf", "nouvelle version", "sans Git : elle portera la date")
+	f.press("g", "enter")
+	f.Update(f.runs["neuf"].wait())
+	if strings.Contains(f.called(), "--pull") {
+		t.Errorf("--pull sans dépôt : %s", f.called())
+	}
+
+	store := state.New(f.root, "neuf")
+	if err := store.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(&state.Record{
+		ID: "20260105-000000", Tag: "20260105-000000", Project: "neuf", Kind: state.KindDeploy, Status: state.StatusSucceeded,
+		Slot: "a", ConfigPath: filepath.Join(dir, "tack.yml"), StartedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.reload()
+	f.show(screenProject)
+	f.expect("a  20260105-000000  en ligne, port 3001", "● sans Git", "les changements ne sont pas suivis")
+	f.show(screenHome)
+	f.expect("20260105-000000  en ligne depuis", "sans Git")
+}
+
+func TestUnreadableRepositoryBlocksTheDeploy(t *testing.T) {
+	f := open(t, "")
+	if err := os.Remove(filepath.Join(f.current().Dir(), ".git", "HEAD")); err != nil {
+		t.Fatal(err)
+	}
+	f.reload()
 	f.press("d")
-	f.expect("Rien à déployer pour l'instant", "n'est pas un dépôt Git", "git commit")
+	f.expect("Rien à déployer pour l'instant", "illisible")
 	f.press("enter")
 	if f.screen != screenPlan || len(f.runs) != 0 {
-		t.Error("rien ne doit être lancé sans commit à déployer")
+		t.Error("rien ne doit être lancé")
 	}
 }
 

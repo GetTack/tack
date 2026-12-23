@@ -56,9 +56,11 @@ type Project struct {
 	Source    gitx.Source
 	SourceErr error
 	// Ahead liste les derniers commits pas encore en production, AheadTotal
-	// les compte tous.
+	// les compte tous. Ils n'ont de sens que si AheadKnown : le projet et sa
+	// version en production doivent venir de Git.
 	Ahead      []gitx.Commit
 	AheadTotal int
+	AheadKnown bool
 	// DoorErr est l'erreur de la porte, nil si elle répond ou n'est pas utilisée.
 	DoorErr error
 	// Containers est nil si le projet n'utilise pas la section compose, ou si
@@ -225,11 +227,12 @@ func (p *Project) inspect(ctx context.Context, root string) {
 // inspectSource compare le dépôt à la version en production.
 func (p *Project) inspectSource(ctx context.Context) {
 	p.Source, p.SourceErr = gitx.Inspect(ctx, p.Config.Dir)
-	if p.SourceErr != nil {
+	if p.SourceErr != nil || p.Source.SHA == "" {
 		return
 	}
 	_, id := state.LiveVersion(p.Records)
-	if live := state.Find(p.Records, id); live != nil {
+	if live := state.Find(p.Records, id); live != nil && live.SHA != "" {
 		p.Ahead, p.AheadTotal, p.SourceErr = gitx.Since(ctx, p.Config.Dir, live.SHA, maxAhead)
+		p.AheadKnown = p.SourceErr == nil
 	}
 }

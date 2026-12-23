@@ -43,6 +43,8 @@ func (m *model) drawProject(c *canvas) {
 	case p.SourceErr != nil:
 		c.putWrapped(2, y, c.w-4, max(1, c.h-3-y), "! "+p.SourceErr.Error(), warn)
 	case p.LiveTag == "":
+	case !p.AheadKnown:
+		c.put(2, y, syncStatus(p), dim)
 	case p.AheadTotal == 0:
 		c.put(2, y, "Tout est en ligne", dim)
 	default:
@@ -59,7 +61,7 @@ func (m *model) drawRecord(c *canvas, y int, r *state.Record) {
 		word += " à " + r.FailedStep
 	}
 	c.put(2, y, sign, s)
-	c.put(4, y, cut(r.Tag, 8), blue)
+	c.put(4, y, shortTag(r.Tag), blue)
 	c.put(13, y, cut(word, 26), plain)
 	c.put(40, y, formatDate(r.StartedAt, m.now), dim)
 	if d := r.Duration(); d > 0 {
@@ -92,8 +94,8 @@ func (m *model) drawSlots(c *canvas, p *inventory.Project) {
 	}
 	c.put(30, 4, "──┬─▶", blue)
 	c.put(32, 5, "└──", dim)
-	c.put(36, 4, live+"  "+p.LiveTag, bold)
-	c.put(48, 4, "en ligne"+portSuffix(r.Ports[live]), good)
+	x := c.put(36, 4, live+"  "+p.LiveTag, bold)
+	c.put(max(48, x+2), 4, "en ligne"+portSuffix(r.Ports[live]), good)
 	free := config.SlotA
 	if live == config.SlotA {
 		free = config.SlotB
@@ -121,7 +123,7 @@ func (m *model) drawRollback(c *canvas) {
 	shown := choices[first:min(len(choices), first+room)]
 	for i, r := range shown {
 		y := 5 + i
-		c.put(2, y, cut(r.Tag, 9), blue)
+		c.put(2, y, shortTag(r.Tag), blue)
 		c.put(13, y, formatDate(r.StartedAt, m.now), plain)
 		putAuthor(c, 30, y, 24, r)
 		if first+i == 0 {

@@ -30,12 +30,66 @@ func TestDirtyTreeRequiresAllowDirty(t *testing.T) {
 	}
 }
 
-func TestDeployRequiresGitRepository(t *testing.T) {
-	h := newHarness(t, markConfig("v1"), nil)
+// withoutGit retire le dépôt du projet.
+func (h *harness) withoutGit() {
+	h.t.Helper()
 	if err := os.RemoveAll(filepath.Join(h.dir, ".git")); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestDeployWithoutGitNamesVersionsByDate(t *testing.T) {
+	h := newHarness(t, `version: 1
+name: app
+steps:
+  - name: up
+    run: test ! -e broken && echo "$TACK_TAG" > "$MARKS/live"
+    on_fail: rollback
+rollback:
+  steps:
+    - name: back
+      run: echo "$TACK_TAG" > "$MARKS/live"
+`, nil)
+	h.withoutGit()
+	first := h.assertStatus(h.deploy(), engine.ExitSucceeded, state.StatusSucceeded, "")
+	if first.SHA != "" || first.Tag != first.ID || h.mark("live") != first.Tag {
+		t.Errorf("version : %+v, marque %q", first, h.mark("live"))
+	}
+	if !strings.Contains(h.console.String(), "sans Git, version datée") {
+		t.Errorf("message :\n%s", h.console.String())
+	}
+	second := h.assertStatus(h.deploy(), engine.ExitSucceeded, state.StatusSucceeded, "")
+	if second.Tag == first.Tag {
+		t.Fatalf("deux versions portent le tag %s", first.Tag)
+	}
+
+	testutil.WriteFile(t, filepath.Join(h.dir, "broken"), "")
+	h.assertStatus(h.deploy(), engine.ExitRolledBack, state.StatusRolledBack, state.ReasonStepFailed)
+	if got := h.mark("live"); got != second.Tag {
+		t.Errorf("retour automatique à %q, attendu %q", got, second.Tag)
+	}
+	if code := engine.Rollback(engine.RollbackOptions{Options: h.options(), Ref: first.Tag}); code != engine.ExitSucceeded || h.mark("live") != first.Tag {
+		t.Errorf("retour manuel : code %d, marque %q\n%s", code, h.mark("live"), h.console.String())
+	}
+}
+
+func TestPullWithoutGitIsRefused(t *testing.T) {
+	h := newHarness(t, markConfig("v1"), nil)
+	h.withoutGit()
+	if code := h.deploy(func(o *engine.DeployOptions) { o.Pull = true }); code != engine.ExitFailed || !strings.Contains(h.console.String(), "demandent un dépôt Git") {
+		t.Errorf("code %d :\n%s", code, h.console.String())
+	}
+	if code := engine.Plan(engine.DeployOptions{Options: h.options(), Pull: true}); code != engine.ExitFailed {
+		t.Errorf("plan : code %d", code)
+	}
+}
+
+func TestBrokenRepositoryIsNotTakenForNoRepository(t *testing.T) {
+	h := newHarness(t, markConfig("v1"), nil)
+	if err := os.Remove(filepath.Join(h.dir, ".git", "HEAD")); err != nil {
 		t.Fatal(err)
 	}
-	if code := h.deploy(); code != engine.ExitFailed || !strings.Contains(h.console.String(), "dépôt Git") {
+	if code := h.deploy(); code != engine.ExitFailed || !strings.Contains(h.console.String(), "illisible") {
 		t.Errorf("code %d :\n%s", code, h.console.String())
 	}
 }

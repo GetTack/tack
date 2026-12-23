@@ -31,7 +31,7 @@ func (m *model) drawLogs(c *canvas) {
 	}
 	r := records[m.logIndex]
 	sign, word, s := outcome(r)
-	x := c.put(2, 2, cut(r.Tag, 9), bold)
+	x := c.put(2, 2, cut(r.Tag, 20), bold)
 	x = c.put(x+2, 2, sign+" ", s)
 	x = c.put(x, 2, word+", "+formatDate(r.StartedAt, m.now)+", ", plain)
 	position := fmt.Sprintf("%d sur %d", m.logIndex+1, len(records))

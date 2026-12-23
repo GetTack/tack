@@ -34,7 +34,11 @@ func (m *model) drawPlan(c *canvas) {
 		x = c.put(x, 2, pv.LiveTag, plain)
 		x = c.put(x, 2, "  ──▶  ", blue)
 	}
-	c.put(x, 2, p.Source.ShortSHA(), bold)
+	if p.Source.SHA == "" {
+		c.put(x, 2, "nouvelle version", bold)
+	} else {
+		c.put(x, 2, p.Source.ShortSHA(), bold)
+	}
 	c.put(2, 3, cut(m.sourceSummary(p), c.w-4), dim)
 	c.right(2, cutPath(p.ConfigPath, c.w-40), dim)
 	y := 5
@@ -66,6 +70,8 @@ func (m *model) drawPlan(c *canvas) {
 	}
 	y++
 	switch names := irreversible(pv.Steps); {
+	case p.Source.SHA == "" && p.Config.Git.Pull:
+		c.put(2, y, "! git.pull demande un dépôt Git : tack refusera de déployer", warn)
 	case p.Source.Dirty:
 		c.put(2, y, cut("! des fichiers suivis sont modifiés : tack refusera de déployer", c.w-4), warn)
 	case len(names) > 0:
@@ -75,7 +81,7 @@ func (m *model) drawPlan(c *canvas) {
 		c.put(2, y+1, "Durée habituelle : "+logx.FormatDuration(usual)+".", dim)
 	}
 	hints := []hint{{"↵", "déployer"}, {"Échap", "annuler"}}
-	if !p.Config.Git.Pull {
+	if !p.Config.Git.Pull && p.Source.SHA != "" {
 		label := "avec git pull"
 		if m.withPull {
 			label = "sans git pull"
@@ -86,6 +92,9 @@ func (m *model) drawPlan(c *canvas) {
 }
 
 func (m *model) sourceSummary(p *inventory.Project) string {
+	if p.Source.SHA == "" {
+		return "sans Git : elle portera la date du déploiement"
+	}
 	branch := p.Source.Branch
 	if branch == "" {
 		branch = "HEAD détachée"

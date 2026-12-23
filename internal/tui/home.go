@@ -63,7 +63,7 @@ func (m *model) drawList(c *canvas, x int) {
 		c.put(x+2, y, sign, s)
 		c.put(x+4, y, cut(p.Name, c.w-x-15), bold)
 		if p.LiveTag != "" {
-			c.right(y, cut(p.LiveTag, 8), blue)
+			c.right(y, shortTag(p.LiveTag), blue)
 		}
 		text, ts := projectSummary(p)
 		c.put(x+4, y+1, cut(text, c.w-x-6), ts)
@@ -98,6 +98,10 @@ func projectSummary(p *inventory.Project) (string, style) {
 		return count(p.AheadTotal, "commit") + " à déployer", dim
 	case p.SourceErr != nil:
 		return "état Git inconnu", dim
+	case p.Source.SHA == "":
+		return "en ligne", dim
+	case !p.AheadKnown:
+		return "à comparer", dim
 	}
 	return "à jour", dim
 }
@@ -167,6 +171,8 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 	case y >= bottom:
 	case p.SourceErr != nil:
 		c.putWrapped(2, y, x-4, bottom-y, "! "+p.SourceErr.Error(), warn)
+	case !p.AheadKnown:
+		c.put(2, y, syncStatus(p), dim)
 	case p.AheadTotal == 0:
 		c.put(2, y, "tout est en ligne", dim)
 	default:
@@ -289,7 +295,7 @@ func (m *model) drawLower(c *canvas, p *inventory.Project, x, top int) {
 			sign, word, s := outcome(r)
 			date := formatDate(r.StartedAt, m.now)
 			c.put(2, y+i, sign, s)
-			c.put(4, y+i, cut(r.Tag, 8), blue)
+			c.put(4, y+i, shortTag(r.Tag), blue)
 			c.put(13, y+i, word, plain)
 			c.put(x-2-width(date), y+i, date, dim)
 			if !m.compact() {

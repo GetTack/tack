@@ -73,6 +73,11 @@ Ce document recense les points où l'implémentation précise ou modifie la spé
 51. **`tack update`** vérifie la signature minisign en Go : exiger `minisign` aurait poussé à s'en passer. Le numéro de version n'étant pas signé, le binaire est lancé avec `version` avant de remplacer l'ancien. Rien ne se met à jour tout seul.
 52. **Bubble Tea v2** dessine l'interface. Elle demande Go 1.26 pour compiler, ce qui ne change rien pour un binaire publié.
 
+## Projets sans Git
+
+53. **Git n'est pas obligatoire.** tack a besoin d'un nom unique par version, pas d'un commit. Sans dépôt, le tag est l'ID de l'enregistrement, donc la date UTC : `sha` reste vide, sans faux SHA. On perd le lien entre une version et son code exact, ce que tack affiche (« sans Git, version datée »).
+54. **Un dépôt illisible n'est pas une absence de dépôt.** Si un `.git` existe dans le dossier ou un parent, tack refuse de déployer plutôt que de passer en silence aux versions datées.
+
 ## Question ouverte
 
 - **Rollback depuis un git worktree** au SHA cible, pour que le rollback utilise les fichiers compose de l'ancienne version. Hors MVP. À avancer si les fichiers compose changent souvent.

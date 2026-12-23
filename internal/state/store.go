@@ -220,7 +220,10 @@ func (s *Store) List() ([]*Record, error) {
 // NewID renvoie un identifiant libre : date UTC et SHA court
 // (20261214-153012-a1b2c3d), suffixé de -2, -3… en cas de collision.
 func (s *Store) NewID(now time.Time, shortSHA string) string {
-	base := now.UTC().Format("20060102-150405") + "-" + shortSHA
+	base := now.UTC().Format("20060102-150405")
+	if shortSHA != "" {
+		base += "-" + shortSHA
+	}
 	id := base
 	for n := 2; ; n++ {
 		if _, err := os.Stat(s.recordPath(id)); errors.Is(err, fs.ErrNotExist) {

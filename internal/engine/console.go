@@ -44,19 +44,27 @@ func (c console) warning(msg string) {
 	c.printf("⚠ %s\n", msg)
 }
 
-func (c console) header(rec *state.Record) {
-	branch := rec.Branch
-	if branch == "" {
-		branch = "HEAD détachée"
+// sourceLabel dit d'où vient la version de rec.
+func sourceLabel(rec *state.Record) string {
+	switch {
+	case rec.SHA == "":
+		return "sans Git, version datée"
+	case rec.Branch == "":
+		return "HEAD détachée"
 	}
+	return rec.Branch
+}
+
+func (c console) header(rec *state.Record) {
+	source := sourceLabel(rec)
 	if rec.Dirty {
-		branch += ", arbre modifié"
+		source += ", arbre modifié"
 	}
 	host := ""
 	if rec.Host != "" {
 		host = " · " + rec.Host
 	}
-	c.printf("%s · %s (%s)%s\n", rec.Project, rec.Tag, branch, host)
+	c.printf("%s · %s (%s)%s\n", rec.Project, rec.Tag, source, host)
 }
 
 func dots(indent, name string) string {

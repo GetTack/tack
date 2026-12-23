@@ -2,9 +2,11 @@ package tui
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
+	"github.com/gettack/tack/internal/inventory"
 	"github.com/gettack/tack/internal/state"
 )
 
@@ -40,6 +42,28 @@ func formatAge(d time.Duration) string {
 	default:
 		return count(days/365, "an")
 	}
+}
+
+var datedTagRe = regexp.MustCompile(`^\d{8}-\d{6}(-\d+)?$`)
+
+// shortTag tient dans les huit colonnes d'une liste. Une version sans commit
+// porte sa date, que la ligne affiche déjà.
+func shortTag(tag string) string {
+	if datedTagRe.MatchString(tag) {
+		return "sans Git"
+	}
+	return cut(tag, 8)
+}
+
+// syncStatus dit pourquoi les commits à déployer sont inconnus, "" s'ils sont connus.
+func syncStatus(p *inventory.Project) string {
+	switch {
+	case p.AheadKnown:
+		return ""
+	case p.Source.SHA == "":
+		return "sans Git : les changements ne sont pas suivis"
+	}
+	return "la version en ligne ne vient pas d'un commit"
 }
 
 func count(n int, noun string) string {

@@ -221,8 +221,8 @@ Chaque étape reçoit l'environnement du processus, puis `env_file`, puis les va
 |---|---|
 | `TACK_NAME` | nom du projet |
 | `TACK_ID` | identifiant du déploiement (`20261214-153012-a1b2c3d`) |
-| `TACK_SHA`, `TACK_SHA_SHORT` | commit déployé |
-| `TACK_TAG` | SHA court ; pendant un rollback, le tag de la version restaurée |
+| `TACK_SHA`, `TACK_SHA_SHORT` | commit déployé ; vides sans dépôt Git |
+| `TACK_TAG` | SHA court, ou date du déploiement sans dépôt Git (`20261223-021500`) ; pendant un rollback, le tag de la version restaurée |
 | `TACK_PREVIOUS_TAG` | version remplacée |
 | `TACK_BRANCH` | branche courante |
 | `TACK_KIND` | `deploy` ou `rollback` |
@@ -278,7 +278,7 @@ release:
 | Commande | Rôle |
 |---|---|
 | `tack` | ouvre l'interface |
-| `tack deploy` | déploie le commit courant |
+| `tack deploy` | déploie le commit courant, ou le dossier tel quel sans dépôt Git |
 | `tack list [--scan DOSSIER]` | projets du serveur : version en production, dernier déploiement, conteneurs de la section `compose` ; `--scan` ajoute ceux jamais déployés |
 | `tack plan` | simulation : source, version en prod, cible de rollback, étapes développées, checks, notifications |
 | `tack validate` | valide `tack.yml` et `env_file` |
@@ -318,7 +318,7 @@ Déployer passe toujours par le plan, puis une confirmation. Le déploiement tou
 1. Validation de `tack.yml` (code 4 en cas d'erreur, sans enregistrement).
 2. Verrou du projet (code 5 s'il est déjà pris).
 3. Reprise après crash : un déploiement resté en cours, dont le processus a disparu (`kill -9`, redémarrage), passe à `ABORTED` avec `reason: process_lost`.
-4. Source Git. Un arbre modifié est refusé sans `--allow-dirty`. Avec `--pull`, tack fait `fetch` puis `merge --ff-only`, jamais de `reset`, et refuse un historique divergé sans rien modifier. Si le commit a changé, `tack.yml` est relu.
+4. Source Git. Un arbre modifié est refusé sans `--allow-dirty`. Avec `--pull`, tack fait `fetch` puis `merge --ff-only`, jamais de `reset`, et refuse un historique divergé sans rien modifier. Si le commit a changé, `tack.yml` est relu. Sans dépôt Git, la version porte la date du déploiement : tout marche, sauf `--pull`, la liste des commits à déployer et le refus d'un arbre modifié. Un dépôt présent mais illisible reste une erreur.
 5. Étapes. Chaque script tourne dans son propre groupe de processus.
 
 **Étape d'activation** : c'est une étape avec `on_fail: rollback`. Dès qu'elle démarre, la production a pu changer : un échec ou une interruption déclenche alors le rollback.

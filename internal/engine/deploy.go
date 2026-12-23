@@ -59,6 +59,8 @@ func Deploy(opts DeployOptions) int {
 	return s.finish()
 }
 
+var errPullWithoutGit = errors.New("--pull et git.pull demandent un dépôt Git : le projet n'est pas dans un dépôt")
+
 // resolveSource vérifie le dépôt Git et, avec --pull ou git.pull, le met à
 // jour en avance rapide. Si HEAD a changé, tack.yml est relu : c'est la
 // version du commit déployé qui fait foi.
@@ -80,6 +82,9 @@ func (s *session) resolveSource(opts DeployOptions) (gitx.Source, int) {
 		return fail(errors.New("des fichiers suivis par Git sont modifiés : commitez-les, ou relancez avec --allow-dirty"))
 	}
 	if opts.Pull || s.proj.Git.Pull {
+		if src.SHA == "" {
+			return fail(errPullWithoutGit)
+		}
 		changed, err := gitx.Pull(ctx, s.proj.Dir, s.proj.Git.Remote, s.proj.Git.Branch)
 		if err != nil {
 			return fail(err)

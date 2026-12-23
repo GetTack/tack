@@ -224,7 +224,7 @@ func (m *model) pressPlan(k string) tea.Cmd {
 		}
 		return m.start(args...)
 	case "g":
-		if !m.current().Config.Git.Pull {
+		if !m.current().Config.Git.Pull && m.current().Source.SHA != "" {
 			m.withPull = !m.withPull
 		}
 	case "esc":

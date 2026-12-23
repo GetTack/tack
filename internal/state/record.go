@@ -60,9 +60,11 @@ type Record struct {
 	Kind       string `json:"kind"`
 	Status     string `json:"status"`
 	Reason     string `json:"reason,omitempty"`
-	SHA        string `json:"sha"`
+	// SHA est vide pour un projet sans dépôt Git.
+	SHA string `json:"sha"`
 	// Tag est la version installée par cet enregistrement : le SHA court
-	// pour un deploy, le tag de la cible pour un rollback manuel.
+	// pour un deploy (l'ID, donc la date, sans dépôt Git), le tag de la cible
+	// pour un rollback manuel.
 	Tag    string `json:"tag"`
 	Branch string `json:"branch,omitempty"`
 	Dirty  bool   `json:"dirty,omitempty"`
