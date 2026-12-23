@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -243,6 +244,15 @@ var channelFields = map[string]struct{ required, optional, secret []string }{
 	"telegram": {required: []string{"bot_token", "chat_id"}, secret: []string{"bot_token"}},
 	"ntfy":     {required: []string{"topic"}, optional: []string{"url", "token"}, secret: []string{"token"}},
 	"webhook":  {required: []string{"url"}, optional: []string{"secret"}, secret: []string{"url", "secret"}},
+}
+
+// ChannelTypes liste les types de canal, triés.
+func ChannelTypes() []string { return slices.Sorted(maps.Keys(channelFields)) }
+
+// ChannelFields renvoie les champs d'un type de canal, les requis d'abord.
+func ChannelFields(kind string) (required, optional []string) {
+	f := channelFields[kind]
+	return f.required, f.optional
 }
 
 type channelField struct{ name, value string }

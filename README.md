@@ -325,6 +325,7 @@ release:
 | `tack forget NAME [--yes]` | removes a project whose `tack.yml` no longer exists, with its history and logs (asks for confirmation) |
 | `tack plan` | simulation: source, live version, rollback target, expanded steps, checks, notifications |
 | `tack validate` | checks `tack.yml` and `env_file` |
+| `tack create` | creates or edits `tack.yml` on screen, with an explanation and an example for each field |
 | `tack init` | generates a `tack.yml` (Compose template if there is a compose file). The generic template contains `REPLACE_ME` markers: tack refuses to deploy while any remain |
 | `tack rollback [id\|sha] [--yes]` | goes back to a version that was deployed successfully (asks for confirmation) |
 | `tack down [--yes]` | stops what the project deployed (asks for confirmation) |

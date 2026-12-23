@@ -37,6 +37,15 @@ func Load(path string, opts Options) (*Project, []Issue, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading %s: %w", path, err)
 	}
+	return parse(path, data, opts)
+}
+
+// parse valide et résout data, le contenu de path.
+func parse(path string, data []byte, opts Options) (*Project, []Issue, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, nil, err
+	}
 	file, root, issues := decode(data)
 	if len(issues) > 0 {
 		return nil, nil, &ValidationError{File: path, Issues: issues}

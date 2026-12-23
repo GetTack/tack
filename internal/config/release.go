@@ -129,7 +129,9 @@ func (v *validator) release(spec *ReleaseSpec) *Release {
 		if f.value == "" {
 			v.errorf(p.key(f.name), "required")
 		}
+		v.checkPlaceholder(p.key(f.name), f.value)
 	}
+	v.checkPlaceholder(p.key("switch"), spec.Switch)
 	if spec.Watch != nil {
 		r.Watch = time.Duration(*spec.Watch)
 	}

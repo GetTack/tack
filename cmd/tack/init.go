@@ -99,6 +99,39 @@ history:
   keep: 20
 `
 
+const releaseTemplate = `# Deployment of {{.Name}} by tack: https://github.com/gettack/tack
+version: 1
+name: {{.Name}}
+# KEY=value secrets, outside the repository, {{.SecretsAdvice}}:
+# env_file: {{.SecretsFile}}
+timeout: 30m
+
+git:
+  remote: origin
+  branch: main
+
+# The new version starts in the free slot, next to the one that is live.
+release:
+  ports: [3001, 3002]
+  door:
+    listen: 127.0.0.1:3000 # tack door relays the traffic from here
+  start: REPLACE_ME # starts the slot ${TACK_SLOT} on ${TACK_PORT}
+  stop: REPLACE_ME # stops the slot ${TACK_SLOT}
+  check:
+    http:
+      url: http://127.0.0.1:${TACK_PORT}/health
+  watch: 30s
+
+steps:
+  - name: build
+    run: REPLACE_ME # e.g. docker build -t {{.Name}}:${TACK_TAG} .
+
+  - uses: release
+
+history:
+  keep: 20
+`
+
 var invalidNameChars = regexp.MustCompile(`[^a-z0-9-]+`)
 
 // projectName dérive un nom de projet valide du nom du dossier.
@@ -129,21 +162,12 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		return engine.ExitFailed
 	}
 	dir := filepath.Dir(path)
-	name := projectName(dir)
-	data := struct{ Name, ComposeFile, Services, SecretsFile, SecretsAdvice, StartExample, StopExample string }{
-		Name: name, SecretsFile: paths.SecretsFile(name), SecretsAdvice: secretsAdvice, StartExample: startExample, StopExample: stopExample,
+	tmpl, composeFile := genericTemplate, findCompose(dir)
+	if composeFile != "" {
+		tmpl = composeTemplate
 	}
-	tmpl := genericTemplate
-	for _, name := range composeFiles {
-		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
-			tmpl = composeTemplate
-			data.ComposeFile = name
-			data.Services = composeServices(dir, name)
-			break
-		}
-	}
-	var out strings.Builder
-	if err := template.Must(template.New("tack.yml").Parse(tmpl)).Execute(&out, data); err != nil {
+	out, err := renderTemplate(dir, tmpl)
+	if err != nil {
 		fmt.Fprintf(stdout, "✗ %v\n", err)
 		return engine.ExitInternal
 	}
@@ -154,7 +178,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		return engine.ExitFailed
 	}
 	if err == nil {
-		_, err = io.WriteString(file, out.String())
+		_, err = io.WriteString(file, out)
 		if closeErr := file.Close(); err == nil {
 			err = closeErr
 		}
@@ -164,11 +188,35 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		return engine.ExitFailed
 	}
 	kind, next := "generic template", "replace the commands marked "+config.Placeholder
-	if data.ComposeFile != "" {
-		kind, next = "Docker Compose template, based on "+data.ComposeFile, "read it over"
+	if composeFile != "" {
+		kind, next = "Docker Compose template, based on "+composeFile, "read it over"
 	}
 	fmt.Fprintf(stdout, "✓ %s created (%s)\nNext: %s, then run tack validate and tack plan.\n", f.file, kind, next)
 	return 0
+}
+
+// findCompose renvoie le nom du fichier compose de dir, "" s'il n'y en a pas.
+func findCompose(dir string) string {
+	for _, name := range composeFiles {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			return name
+		}
+	}
+	return ""
+}
+
+// renderTemplate remplit un modèle avec ce que dit le dossier du projet.
+func renderTemplate(dir, tmpl string) (string, error) {
+	name := projectName(dir)
+	data := struct{ Name, ComposeFile, Services, SecretsFile, SecretsAdvice, StartExample, StopExample string }{
+		Name: name, SecretsFile: paths.SecretsFile(name), SecretsAdvice: secretsAdvice, StartExample: startExample, StopExample: stopExample,
+	}
+	if data.ComposeFile = findCompose(dir); data.ComposeFile != "" && tmpl == composeTemplate {
+		data.Services = composeServices(dir, data.ComposeFile)
+	}
+	var out strings.Builder
+	err := template.Must(template.New("tack.yml").Parse(tmpl)).Execute(&out, data)
+	return out.String(), err
 }
 
 // composeServices liste les services du fichier compose, ou renvoie un

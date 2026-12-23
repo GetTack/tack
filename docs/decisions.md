@@ -126,6 +126,12 @@ This document lists the points where the implementation clarifies or changes the
 78. **Not by its systemd unit**: an app started by `tack follow` shares the unit of `tack follow`, and pm2 puts every app in its own.
 79. **Linux only**, by reading `/proc`: no dependency, no external program. Elsewhere, the interface says so.
 
+## Editing tack.yml
+
+80. **`tack create` edits the YAML tree, not the decoded configuration**: comments, order and blank lines stay. It refuses a file with anchors or several documents rather than rewriting it wrongly.
+81. **It may save a file with problems**, and says so: a draft is useful, and `tack deploy` refuses it anyway. A missing `env_file` is only a warning there, since it lives on the server.
+82. **`tack init` stays**, for scripts and machines without a terminal.
+
 ## Open question
 
 - **Rollback from a git worktree** at the target SHA, so that the rollback uses the compose files of the old version. Outside the MVP. To be brought forward if the compose files change often.

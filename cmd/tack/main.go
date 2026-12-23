@@ -31,7 +31,8 @@ Usage:
   tack deploy [options]      deploys the current commit
   tack plan                  simulates the deployment, without running anything
   tack validate              checks tack.yml and env_file
-  tack init                  generates a tack.yml
+  tack create                creates or edits tack.yml on screen, with help for each field
+  tack init                  generates a tack.yml to edit by hand
   tack follow                deploys each new commit of git.branch, until stopped
   tack rollback [id|sha]     goes back to a version that was deployed successfully
   tack down                  stops what the project deployed
@@ -66,7 +67,7 @@ Exit codes: 0 success · 1 failure · 2 rolled back · 3 rollback failed ·
 4 invalid configuration · 5 lock held · 6 interrupted · 10 internal error.
 `
 
-var commands = []string{"deploy", "list", "forget", "plan", "validate", "init", "follow", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
+var commands = []string{"deploy", "list", "forget", "plan", "validate", "create", "init", "follow", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
 
 // valueFlags prennent une valeur dans l'argument suivant.
 var valueFlags = []string{"-f", "--file", "-file", "--wait", "-wait", "--every", "-every", "-n", "--n", "--scan", "-scan"}
@@ -96,6 +97,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdPlan(rest, stdout, stderr)
 	case "validate":
 		return cmdValidate(rest, stdout, stderr)
+	case "create":
+		return cmdCreate(rest, stdout, stderr)
 	case "init":
 		return cmdInit(rest, stdout, stderr)
 	case "rollback":

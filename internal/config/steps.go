@@ -100,11 +100,7 @@ func (v *validator) step(p fieldPath, spec StepSpec, c *Compose, list stepList) 
 	if spec.Run == "" && spec.Check == nil && spec.Uses == "" {
 		v.errorf(p, "empty step: run, check or uses is required")
 	}
-	for _, placeholder := range []string{Placeholder, frenchPlaceholder} {
-		if strings.Contains(spec.Run, placeholder) {
-			v.errorf(p.key("run"), "template command to replace with your own (%s): tack deploys nothing while it is there", placeholder)
-		}
-	}
+	v.checkPlaceholder(p.key("run"), spec.Run)
 	switch {
 	case list == downSteps && spec.OnFail == OnFailRollback:
 		v.errorf(p.key("on_fail"), "rollback makes no sense in the down block (abort or continue)")
@@ -124,6 +120,15 @@ func (v *validator) step(p fieldPath, spec StepSpec, c *Compose, list stepList) 
 		s.Check = v.check(p.key("check"), *spec.Check, c, spec.Env)
 	}
 	return s
+}
+
+// checkPlaceholder refuse une commande de modèle laissée telle quelle.
+func (v *validator) checkPlaceholder(p fieldPath, command string) {
+	for _, placeholder := range []string{Placeholder, frenchPlaceholder} {
+		if strings.Contains(command, placeholder) {
+			v.errorf(p, "template command to replace with your own (%s): tack deploys nothing while it is there", placeholder)
+		}
+	}
 }
 
 // expandUses développe un raccourci compose/* en étape concrète. Une étape
