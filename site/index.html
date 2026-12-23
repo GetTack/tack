@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tack : déployez en une commande, revenez en arrière si ça casse</title>
+<meta name="description" content="Outil en ligne de commande pour déployer sur votre serveur. tack teste la nouvelle version à côté de l’ancienne, bascule vos visiteurs, et revient en arrière si ça casse.">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="canonical" href="https://tack.naosis.me/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add("js")</script>
+<script src="ascii.js" defer></script>
+<script src="relief.js" defer></script>
+<script src="pin.js" defer></script>
+<script src="sort.js" defer></script>
+<script src="how.js" defer></script>
+<script src="visits.js" defer></script>
+<script src="terminal.js" defer></script>
+<script src="forge.js" defer></script>
+<script src="file.js" defer></script>
+<script src="page.js" defer></script>
+</head>
+<body>
+<canvas class="relief" data-relief aria-hidden="true"></canvas>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="nav">
+  <a class="nav__name" href="#contenu">tack</a>
+  <nav aria-label="Principale">
+    <a href="#fonctionnement">Fonctionnement</a>
+    <a href="#essayer">Essayer</a>
+    <a href="#fichier">Configuration</a>
+    <a href="#commandes">Commandes</a>
+    <a href="https://github.com/gettack/tack">GitHub</a>
+  </nav>
+</header>
+
+<main id="contenu">
+<section class="hero">
+  <div class="hero__text" data-clear>
+    <h1><span>Déployez en une commande.</span> <span>Si ça casse, tack revient en arrière.</span></h1>
+    <p>Un outil en ligne de commande, sur votre serveur. Il teste la nouvelle version à côté de l’ancienne, puis y envoie vos visiteurs. Si elle casse ensuite, l’ancienne reprend toute seule.</p>
+    <div class="install"><code>curl -fsSL https://tack.naosis.me/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://tack.naosis.me/install.sh | sh"><span>Copier</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.8l4.6 4.6L19.2 7.4" pathLength="1"/></svg></button></div>
+    <a class="more" href="#essayer">Essayer sans rien installer</a>
+  </div>
+</section>
+
+<section class="sort">
+  <h2 data-clear>Ce qui répond reste.<br>Ce qui casse repart.</h2>
+  <div class="sort__stage" data-clear><canvas data-sort aria-hidden="true"></canvas></div>
+  <ul class="sort__facts">
+    <li data-clear><b>Un binaire Linux.</b> Pas d’agent, pas de base de données, pas d’interface web.</li>
+    <li data-clear><b>Vos commandes.</b> Vous écrivez les étapes, tack les lance dans l’ordre.</li>
+    <li data-clear><b>À la main ou depuis votre CI.</b> Le résultat est le même.</li>
+  </ul>
+</section>
+
+<section class="how" id="fonctionnement" data-pin data-how>
+  <div class="pin how__pin">
+    <div class="how__text" data-clear>
+      <h2>Ce qui se passe quand vous tapez <code>tack deploy</code></h2>
+      <ol>
+        <li><h3>Vous tapez une commande</h3><p>Sur votre serveur, ou depuis votre CI. Vos visiteurs sont sur la version en ligne.</p><pre class="out">$ tack deploy
+kalendoo · a1b2c3d (main) · srv2</pre></li>
+        <li><h3>Il démarre la nouvelle à côté</h3><p>Les deux versions tournent en même temps. La nouvelle est sur un port local, invisible pour vos visiteurs.</p><pre class="out">▸ build <i>.............</i> <span class="ok">OK 1m01s</span>
+▸ migrate <i>...........</i> <span class="ok">OK 3s</span></pre></li>
+        <li><h3>Il la teste, seul</h3><p>tack l’appelle et attend un code 200. Si elle ne répond pas, il la retire et rien n’a changé pour vos visiteurs.</p><pre class="out">▸ trial <i>.............</i> <span class="ok">OK 6s</span></pre></li>
+        <li><h3>Elle répond : il bascule</h3><p>Le trafic change de version. Rien ne redémarre, et l’ancienne tourne encore.</p><pre class="out">▸ switch <i>............</i> <span class="ok">OK 0s</span></pre></li>
+        <li><h3>Il continue de surveiller</h3><p>Pendant 30 secondes, tack repose sa question. Un raté isolé ne compte pas. Ici, trois échecs de suite.</p><pre class="out">▸ watch <i>.............</i> <span class="ko">FAILED 14s</span>
+  check http : statut 502
+  (attendu : 200) après 3 tentatives</pre></li>
+        <li><h3>Il revient tout seul</h3><p>L’ancienne répond toujours : le trafic y repart, et tack vous prévient. Si elle échouait aussi, il ne bougerait pas.</p><pre class="out">↺ rollback vers e4f5a6b
+  ▸ switch-back <i>.....</i> <span class="ok">OK 0s</span></pre></li>
+      </ol>
+    </div>
+    <div class="stage" aria-hidden="true">
+      <canvas data-stream></canvas>
+      <p class="stage__visitors">Vos visiteurs</p>
+      <div class="version" data-version="old"><b>e4f5a6b</b><span></span></div>
+      <div class="version" data-version="new"><b>a1b2c3d</b><span></span><div class="bars"><i>build</i><i>migrate</i><i>trial</i></div></div>
+      <div class="check"><b data-asking>tack teste</b><code>GET /health</code>
+        <dl><div><dt>attendu</dt><dd>200</dd></div><div><dt>reçu</dt><dd data-received>…</dd></div></dl>
+        <div class="check__tries"><i></i><i></i><i></i></div><span data-verdict>en attente</span></div>
+      <p class="stage__toast"><b>Notification</b> kalendoo est revenu sur e4f5a6b</p>
+      <p class="stage__line"><i>$</i> <span data-line></span></p>
+    </div>
+  </div>
+</section>
+
+<section class="try" id="essayer">
+  <div class="try__head"><h2 data-clear>Essayez-le ici</h2><p data-clear>Le terminal est simulé, mais il répond comme le vrai. Chaque carré est une visite : sa couleur dit quelle version a répondu, rouge si c’est raté. Mais c’est le test de tack qui décide du retour.</p></div>
+  <div class="try__stage">
+    <div class="try__left">
+      <div class="term" data-term>
+        <div class="term__body" data-screen tabindex="0" role="log" aria-label="Terminal de démonstration">
+<div class="row"><span class="dim">/opt/kalendoo $</span> tack deploy</div><div class="row">kalendoo · a1b2c3d (main) · srv2</div><div class="row row--step">▸ build <i>.................................</i> <span class="ok">OK 1m01s</span></div><div class="row row--step">▸ migrate <i>...............................</i> <span class="ok">OK 3s</span></div><div class="row row--step">▸ trial <i>.................................</i> <span class="ok">OK 6s</span></div><div class="row row--step">▸ switch <i>................................</i> <span class="ok">OK 0s</span></div><div class="row row--step">▸ watch <i>.................................</i> <span class="ok">OK 30s</span></div><div class="row row--step">▸ stop-old <i>..............................</i> <span class="ok">OK 2s</span></div><div class="row ok">✓ SUCCEEDED en 1m42s</div>
+        </div>
+        <form class="term__input" data-form hidden>
+          <label for="cmd">/opt/kalendoo $</label>
+          <input id="cmd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="tapez tack deploy">
+        </form>
+      </div>
+      <div class="tries" data-tries hidden>
+        <button type="button" data-run="tack deploy">Déployer</button>
+        <button type="button" data-run="tack deploy" data-bug="trial">Et si elle ne répond pas ?</button>
+        <button type="button" data-run="tack deploy" data-bug="watch">Et si elle casse après ?</button>
+        <button type="button" data-run="tack rollback --yes">Revenir en arrière</button>
+        <button type="button" data-run="tack plan">Simuler</button>
+        <button type="button" data-run="tack history">Historique</button>
+      </div>
+    </div>
+    <div class="visits" data-visits>
+      <p class="visits__live">Vos visiteurs voient<b data-live>e4f5a6b</b><span data-state>en ligne</span></p>
+      <canvas aria-hidden="true"></canvas>
+      <p class="visits__count">Visites réussies : <b data-ok>0</b>. Ratées : <b data-ko>0</b>.</p>
+      <p class="visits__other"><span data-trial>Aucune version à l’essai</span></p>
+    </div>
+  </div>
+</section>
+
+<section class="file" id="fichier" data-pin>
+  <div class="pin file__pin">
+  <div class="split-head"><h2 data-clear>Tout tient dans un fichier</h2><p data-clear>Il s’appelle <code>tack.yml</code> et vit dans votre dépôt. <code>tack init</code> en écrit un premier, que vous complétez.</p></div>
+  <div class="ide" data-ide>
+    <svg class="sprite" aria-hidden="true"><symbol id="i-yml" viewBox="0 0 16 16"><path d="M4 1.75h5L12.25 5v9.25h-8.5V2zM9 1.75V5h3.25M6 8h4M6 10.75h2.5"/></symbol><symbol id="i-sh" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="m4.5 6 2 2-2 2M8.5 10h3"/></symbol><symbol id="i-ts" viewBox="0 0 16 16"><path d="m5.25 4.5-3.5 3.5 3.5 3.5M10.75 4.5l3.5 3.5-3.5 3.5"/></symbol><symbol id="i-image" viewBox="0 0 16 16"><path d="M8 1.75 14 5v6l-6 3.25L2 11V5zM2 5l6 3.25L14 5M8 8.25v6"/></symbol><symbol id="i-md" viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h6"/></symbol><symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="11" r="3"/><path d="m7.25 8.75 6-6M10.5 5.5l2 2"/></symbol><symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.5v-9h4.5l1.5 1.75h6.5v7.25z"/></symbol><symbol id="i-door" viewBox="0 0 16 16"><path d="M3.75 14.25V1.75h8.5v12.5M1.75 14.25h12.5M9.5 8v.5"/></symbol><symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.25 1.25H2.75zM6.75 14.25h2.5"/></symbol><symbol id="i-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.75"/><circle cx="4.5" cy="12.5" r="1.75"/><circle cx="11.5" cy="5" r="1.75"/><path d="M4.5 5.25v5.5M11.5 6.75c0 2.25-7 1.25-7 4"/></symbol></svg>
+    <div class="ide__bar">
+      <p class="ide__name"><svg viewBox="2 1 28 29" aria-hidden="true"><path d="M3 23c7-1 7-14 14-14s6 7 12 6"/><path d="M3 29c10-1 9-13 15-13s6 6 11 5"/><path d="M3 16C8 15 9 4 16 3"/></svg>kalendoo</p>
+      <span class="ide__tab"><svg class="icon icon--yml" aria-hidden="true"><use href="#i-yml"/></svg>tack.yml</span>
+      <button class="copy copy--small" type="button" aria-label="Copier tack.yml" data-copy data-copy-file><span>Copier</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.8l4.6 4.6L19.2 7.4" pathLength="1"/></svg></button>
+    </div>
+    <div class="ide__tree">
+      <p>Dans le dépôt</p>
+      <ul>
+      <li><svg class="icon icon--folder" aria-hidden="true"><use href="#i-folder"/></svg>deploy</li>
+      <li class="is-in" data-file="start"><svg class="icon icon--sh" aria-hidden="true"><use href="#i-sh"/></svg>start.sh</li>
+      <li class="is-in" data-file="stop"><svg class="icon icon--sh" aria-hidden="true"><use href="#i-sh"/></svg>stop.sh</li>
+      <li><svg class="icon icon--folder" aria-hidden="true"><use href="#i-folder"/></svg>src</li>
+      <li class="is-in" data-file="health"><svg class="icon icon--ts" aria-hidden="true"><use href="#i-ts"/></svg>health.ts</li>
+      <li class="is-in"><svg class="icon icon--ts" aria-hidden="true"><use href="#i-ts"/></svg>server.ts</li>
+      <li data-file="migrations"><svg class="icon icon--folder" aria-hidden="true"><use href="#i-folder"/></svg>migrations</li>
+      <li data-file="compose"><svg class="icon icon--yml" aria-hidden="true"><use href="#i-yml"/></svg>compose.yml</li>
+      <li data-file="docker"><svg class="icon icon--image" aria-hidden="true"><use href="#i-image"/></svg>Dockerfile</li>
+      <li><svg class="icon icon--md" aria-hidden="true"><use href="#i-md"/></svg>README.md</li>
+      <li class="is-open"><svg class="icon icon--yml" aria-hidden="true"><use href="#i-yml"/></svg>tack.yml</li>
+      </ul>
+      <p>Sur le serveur</p>
+      <ul>
+      <li data-file="env"><svg class="icon icon--key" aria-hidden="true"><use href="#i-key"/></svg>kalendoo.env</li>
+      <li data-file="door"><svg class="icon icon--door" aria-hidden="true"><use href="#i-door"/></svg>tack door</li>
+      </ul>
+    </div>
+    <p class="ide__crumb" aria-hidden="true">kalendoo › tack.yml › <span data-crumb>env_file</span></p>
+    <div class="ide__code"><pre data-files="env" data-path="env_file"><code><span class="y-key">version</span><i>:</i> <span class="y-num">1</span>
+<span class="y-key">name</span><i>:</i> <span class="y-str">kalendoo</span>
+<span class="y-key">env_file</span><i>:</i> <span class="y-path">/etc/tack/kalendoo.env</span></code></pre>
+<pre data-files="docker migrations compose" data-path="steps"><code><span class="y-key">steps</span><i>:</i>
+  <i>- </i><span class="y-key">name</span><i>:</i> <span class="y-str">build</span>
+    <span class="y-key">run</span><i>:</i> docker compose build
+
+  <i>- </i><span class="y-key">name</span><i>:</i> <span class="y-str">migrate</span>
+    <span class="y-key">run</span><i>:</i> docker compose run --rm api migrate
+    <span class="y-key">reversible</span><i>:</i> <span class="y-num">false</span>
+
+  <i>- </i><span class="y-key">uses</span><i>:</i> <span class="y-str">release</span></code></pre>
+<pre data-files="start stop" data-path="release"><code><span class="y-key">release</span><i>:</i>
+  <span class="y-key">ports</span><i>:</i> <i>[</i><span class="y-num">3001</span><i>,</i> <span class="y-num">3002</span><i>]</i>
+  <span class="y-key">start</span><i>:</i> <span class="y-path">./deploy/start.sh</span>
+  <span class="y-key">stop</span><i>:</i> <span class="y-path">./deploy/stop.sh</span></code></pre>
+<pre data-files="door" data-path="release › door"><code>  <span class="y-key">door</span><i>:</i>
+    <span class="y-key">listen</span><i>:</i> <span class="y-path">0.0.0.0:3000</span></code></pre>
+<pre data-files="health" data-path="release › check"><code>  <span class="y-key">check</span><i>:</i>
+    <span class="y-key">http</span><i>:</i>
+      <span class="y-key">url</span><i>:</i> <span class="y-path">http://127.0.0.1:${TACK_PORT}/health</span>
+  <span class="y-key">watch</span><i>:</i> <span class="y-num">30s</span></code></pre>
+<pre data-files="env" data-path="notify › channels"><code><span class="y-key">notify</span><i>:</i>
+  <span class="y-key">channels</span><i>:</i>
+    <i>- </i><span class="y-key">type</span><i>:</i> <span class="y-str">discord</span>
+      <span class="y-key">url</span><i>:</i> <span class="y-path">${DISCORD_WEBHOOK_URL}</span></code></pre></div>
+    <svg class="ide__brace" aria-hidden="true"><path/></svg>
+    <div class="ide__notes"><div class="ide__card"><div class="ide__note"><p><b>Les secrets restent dehors.</b> Ils vivent sur le serveur et sont masqués dans les logs.</p><div class="snip" aria-hidden="true"><small><svg class="icon icon--key" aria-hidden="true"><use href="#i-key"/></svg>kalendoo.env</small><code><span class="y-key">DATABASE_URL</span><i>=</i>••••••••••••
+<span class="y-key">DISCORD_WEBHOOK_URL</span><i>=</i>••••••••</code></div></div>
+<div class="ide__note"><p><b>Vos commandes, telles quelles.</b> tack n’en ajoute aucune. Docker est courant, pas obligatoire.</p><div class="snip" aria-hidden="true"><small><svg class="icon icon--sh" aria-hidden="true"><use href="#i-sh"/></svg>tack deploy</small><code>▸ build <i>.............</i> <span class="ok">OK 1m01s</span>
+▸ migrate <i>...........</i> <span class="ok">OK 3s</span></code></div></div>
+<div class="ide__note"><p><b>Deux places, deux ports.</b> La nouvelle version démarre sur le port libre, à côté de celle en ligne.</p><div class="snip" aria-hidden="true"><small><svg class="icon icon--sh" aria-hidden="true"><use href="#i-sh"/></svg>deploy/start.sh</small><code>docker compose -p <span class="y-str">"kalendoo-$TACK_SLOT"</span> \
+  up -d --no-build</code></div></div>
+<div class="ide__note"><p><b>La porte.</b> Elle reçoit vos visiteurs, en TCP ou en UDP, et les envoie vers la bonne version. Vous avez déjà nginx ? Gardez-le.</p><div class="snip" aria-hidden="true"><small><svg class="icon icon--door" aria-hidden="true"><use href="#i-door"/></svg>tack door</small><code>porte de kalendoo ouverte sur 0.0.0.0:3000 (tcp)
+bascule : port <span class="y-num">3001</span> → <span class="y-num">3002</span></code></div></div>
+<div class="ide__note"><p><b>La preuve que ça marche.</b> Le même test sert avant la bascule, puis pendant 30 secondes. Trois échecs de suite alors que l’ancienne répond, et tack revient.</p><div class="snip" aria-hidden="true"><small><svg class="icon icon--ts" aria-hidden="true"><use href="#i-ts"/></svg>src/health.ts</small><code>app.get(<span class="y-str">"/health"</span>, <span class="y-key">async</span> (_, res) <span class="y-key">=&gt;</span> {
+  <span class="y-key">await</span> db.query(<span class="y-str">"select 1"</span>)
+  res.sendStatus(<span class="y-num">200</span>)
+})</code></div></div>
+<div class="ide__note"><p><b>Qui prévenir.</b> Discord, Slack, Telegram, ntfy ou un webhook signé.</p><div class="snip" aria-hidden="true"><small><svg class="icon icon--bell" aria-hidden="true"><use href="#i-bell"/></svg>Discord</small><code>[ROLLBACK] kalendoo · deploy a1b2c3d (main)
+Statut : ROLLED_BACK : échec d’une étape
+Étape fautive : watch
+Version restaurée : e4f5a6b</code></div></div></div></div>
+    <p class="ide__status" aria-hidden="true"><span>✓ tack.yml valide<i> : kalendoo, 6 étape(s)</i></span><span data-line>Ligne 1</span><span><svg class="icon icon--branch" aria-hidden="true"><use href="#i-branch"/></svg>main</span></p>
+  </div>
+</div>
+</section>
+
+<section class="fail" id="si">
+  <div class="split-head"><h2 data-clear>Et si ça casse autrement&nbsp;?</h2><p data-clear>Chaque issue a son code de sortie, pour que votre CI sache quoi faire.</p></div>
+  <ul class="cases">
+    <li>
+      <h3>Le build ou le test échoue</h3><p>tack retire l’essai. Vos visiteurs n’ont rien vu.</p><code>code 1</code>
+    </li>
+    <li>
+      <h3>Ça casse après la bascule</h3><p>Trois échecs de suite au test de tack, et l’ancienne reprend. Si elle échoue aussi, le problème est ailleurs : rien ne bouge.</p><code>code 2 ou 1</code>
+    </li>
+    <li>
+      <h3>Votre connexion SSH tombe</h3><p>Le déploiement continue et va jusqu’au bout.</p><code>code 0</code>
+    </li>
+    <li>
+      <h3>Vous faites Ctrl-C</h3><p>Avant la bascule, tack retire l’essai. Après, il revient à l’ancienne version.</p><code>code 6 ou 2</code>
+    </li>
+    <li>
+      <h3>Quelqu’un déploie déjà</h3><p>Le second est refusé, ou attend son tour avec <span class="mono">--wait 5m</span>.</p><code>code 5</code>
+    </li>
+    <li>
+      <h3>Le retour échoue aussi</h3><p>tack vous le dit clairement et s’arrête là. C’est à vous d’intervenir.</p><code>code 3</code>
+    </li>
+  </ul>
+</section>
+
+<section class="ref" id="commandes">
+  <div><h2>Les commandes</h2><dl class="cmds">
+      <div><dt>tack deploy</dt><dd>déploie le commit courant</dd></div>
+      <div><dt>tack list</dt><dd>montre tous les projets du serveur</dd></div>
+      <div><dt>tack plan</dt><dd>montre tout, n’exécute rien</dd></div>
+      <div><dt>tack validate</dt><dd>vérifie le fichier et les secrets</dd></div>
+      <div><dt>tack init</dt><dd>écrit un premier tack.yml</dd></div>
+      <div><dt>tack rollback</dt><dd>revient à une version qui marchait</dd></div>
+      <div><dt>tack status</dt><dd>dit ce qui est en ligne</dd></div>
+      <div><dt>tack door</dt><dd>ouvre la porte, à lancer une fois</dd></div>
+      <div><dt>tack history</dt><dd>liste les déploiements</dd></div>
+      <div><dt>tack logs</dt><dd>ressort le log complet</dd></div>
+      <div><dt>tack notify test</dt><dd>teste vos canaux</dd></div>
+    </dl></div>
+  <div><h2>Ce que tack ne fait pas</h2><ul class="limits">
+      <li><b>Vos données ne reviennent pas en arrière.</b> Une migration ne doit pas casser la version précédente.</li>
+      <li><b>Un serveur à la fois.</b> tack tourne sur la machine qu’il déploie. Seule la porte reste ouverte entre deux déploiements.</li>
+      <li><b>Deux versions tournent en même temps.</b> Il faut la mémoire pour, et une app qui l’accepte. Sinon, tack remplace l’ancienne, vérifie, et la remet si ça casse.</li>
+      <li><b>tack.yml exécute du code.</b> Protégez la branche déployée. <a href="https://github.com/gettack/tack/blob/main/SECURITY.md">Le modèle de sécurité</a></li>
+      <li><b>Linux seulement,</b> amd64 et arm64.</li>
+    </ul></div>
+</section>
+
+<section class="end">
+  <div class="end__text">
+    <h2>Installez tack.</h2>
+    <p>Commencez par <code>tack plan</code> : il montre tout ce qu’il ferait, sans rien exécuter.</p>
+    <div class="install"><code>curl -fsSL https://tack.naosis.me/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://tack.naosis.me/install.sh | sh"><span>Copier</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.8l4.6 4.6L19.2 7.4" pathLength="1"/></svg></button></div>
+    <a class="more" href="https://github.com/gettack/tack#installation-manuelle">Installer à la main</a>
+  </div>
+</section>
+</main>
+
+<footer class="foot" data-clear>
+  <span>tack, licence MIT</span>
+  <a href="https://github.com/gettack/tack#readme">Documentation</a>
+  <a href="https://github.com/gettack/tack/blob/main/SECURITY.md">Sécurité</a>
+  <a href="https://github.com/gettack/tack/releases">Versions</a>
+</footer>
+<p class="sr" role="status" data-copy-status></p>
+</body>
+</html>

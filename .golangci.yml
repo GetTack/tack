@@ -1,0 +1,31 @@
+version: "2"
+
+linters:
+  enable:
+    - gosec
+    - unconvert
+  settings:
+    errcheck:
+      exclude-functions:
+        # Écritures console : une console fermée (session SSH coupée) ne doit
+        # jamais interrompre un déploiement.
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        # Fermeture d'un fichier lu ou d'un corps de réponse HTTP. Les
+        # écritures vérifient Close explicitement (voir state.writeAtomic).
+        - (io.Closer).Close
+        - (*os.File).Close
+    gosec:
+      excludes:
+        # Doublon d'errcheck, réglé ci-dessus.
+        - G104
+        # tack exécute par nature des commandes décrites dans tack.yml et
+        # lit des chemins qui y figurent : voir SECURITY.md.
+        - G204
+        - G304
+        - G703
+  exclusions:
+    rules:
+      - path: (_test\.go|internal/testutil/)
+        linters: [errcheck, gosec]
