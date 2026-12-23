@@ -227,6 +227,16 @@ func TestCommandLine(t *testing.T) {
 	if out, code := cli(t, bin, dir, "rollback"); code != 1 || !strings.Contains(out, "--yes") {
 		t.Errorf("rollback sans terminal ni --yes : %d %s", code, out)
 	}
+	if out, code := cli(t, bin, dir, "down"); code != 1 || !strings.Contains(out, "--yes") {
+		t.Errorf("down sans terminal ni --yes : %d %s", code, out)
+	}
+	fresh := t.TempDir()
+	if out, code := cli(t, bin, fresh, "init"); code != 0 || !strings.Contains(out, "A_REMPLACER") {
+		t.Errorf("init : %d %s", code, out)
+	}
+	if out, code := cli(t, bin, fresh, "deploy", "--allow-root"); code != 4 || strings.Count(out, "commande du modèle") != 4 {
+		t.Errorf("le modèle de tack init ne doit pas se déployer tel quel : %d %s", code, out)
+	}
 
 	t.Run("SIGHUP est ignoré", func(t *testing.T) {
 		testutil.Commit(t, dir, map[string]string{"slow": ""}, "slow")

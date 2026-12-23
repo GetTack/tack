@@ -88,14 +88,14 @@ func usesDocker(p *Project) fieldPath {
 	if p.Compose != nil {
 		return fieldPath{"compose"}
 	}
-	for _, s := range p.Steps {
-		if s.Check != nil && (s.Check.Container != nil || s.Check.Compose != nil) {
-			return fieldPath{"steps"}.index(s.index).key("check")
-		}
-	}
-	for _, s := range p.Rollback {
-		if s.Check != nil && (s.Check.Container != nil || s.Check.Compose != nil) {
-			return fieldPath{"rollback", "steps"}.index(s.index).key("check")
+	for _, list := range []struct {
+		at    fieldPath
+		steps []Step
+	}{{fieldPath{"steps"}, p.Steps}, {fieldPath{"rollback", "steps"}, p.Rollback}, {fieldPath{"down", "steps"}, p.Down}} {
+		for _, s := range list.steps {
+			if s.Check != nil && (s.Check.Container != nil || s.Check.Compose != nil) {
+				return list.at.index(s.index).key("check")
+			}
 		}
 	}
 	return nil

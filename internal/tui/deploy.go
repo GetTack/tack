@@ -204,6 +204,9 @@ func (m *model) drawDeploy(c *canvas) {
 func (m *model) drawVerdict(c *canvas, x int, r *state.Record) {
 	if r.Running() {
 		word := "en cours"
+		if r.Kind == state.KindDown {
+			word = "arrêt en cours"
+		}
 		if r.Status == state.StatusRollingBack {
 			word = "retour en arrière"
 		} else if run := m.runs[r.Project]; run != nil && run.interrupted && m.ownsRun() {
@@ -237,7 +240,7 @@ func (m *model) drawLaunching(c *canvas) {
 	case !run.done:
 		c.put(2, 2, m.spin()+" démarrage", blue)
 	default:
-		c.put(2, 2, "tack n'a pas démarré le déploiement", bad)
+		c.put(2, 2, "tack a refusé de démarrer", bad)
 		lines := strings.Split(strings.TrimSpace(run.console()), "\n")
 		y := 4
 		for _, line := range lines[max(0, len(lines)-(c.h-8)):] {
@@ -250,7 +253,11 @@ func (m *model) drawLaunching(c *canvas) {
 func (m *model) drawDeployKeys(c *canvas) {
 	switch {
 	case m.confirmStop:
-		c.put(2, c.h-3, "Interrompre ce déploiement ? Après la bascule, tack revient à la version précédente.", warn)
+		text := "Interrompre ce déploiement ? Après la bascule, tack revient à la version précédente."
+		if r := m.record(); r != nil && r.Kind == state.KindDown {
+			text = "Interrompre cet arrêt ? Une partie du projet peut continuer de tourner."
+		}
+		c.put(2, c.h-3, text, warn)
 		drawKeys(c, hint{"↵", "interrompre"}, hint{"Échap", "continuer"})
 	case m.deployFinished():
 		drawKeys(c, hint{"↵", "terminer"}, hint{"l", "log complet"})
@@ -349,6 +356,12 @@ func visitorsSee(r *state.Record) (tag, note string, s style) {
 		previous = "rien"
 	}
 	switch {
+	case r.Kind == state.KindDown && r.Status == state.StatusSucceeded:
+		return "rien", "projet arrêté", dim
+	case r.Kind == state.KindDown && state.IsFinal(r.Status):
+		return "incertain", "arrêt inachevé", warn
+	case r.Kind == state.KindDown:
+		return previous, "arrêt en cours", blue
 	case r.Status == state.StatusSucceeded, r.Confirmed:
 		return r.Tag, "la nouvelle version", good
 	case r.Status == state.StatusRolledBack && r.Rollback != nil:

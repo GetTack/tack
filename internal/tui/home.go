@@ -89,9 +89,14 @@ func projectSummary(p *inventory.Project) (string, style) {
 	short, _ := problem(p)
 	switch {
 	case p.Last != nil && p.Last.Running():
+		if p.Last.Kind == state.KindDown {
+			return "arrêt en cours", blue
+		}
 		return "déploiement en cours", blue
 	case short != "":
 		return short, warn
+	case state.Stopped(p.Records) != nil:
+		return "arrêté", dim
 	case p.LiveTag == "":
 		return "jamais déployé", dim
 	case p.AheadTotal > 0:
@@ -147,7 +152,11 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 			y = c.putWrapped(2, y, x-4, 4, "! "+long, warn) + 1
 		}
 		if p.Config != nil {
-			c.put(2, y, "tack.yml est valide, aucune version en ligne.", plain)
+			text := "tack.yml est valide, aucune version en ligne."
+			if stopped := state.Stopped(p.Records); stopped != nil {
+				text = "Projet arrêté depuis " + formatAge(m.now.Sub(stopped.StartedAt)) + "."
+			}
+			c.put(2, y, text, plain)
 			if p.SourceErr != nil {
 				c.putWrapped(2, y+2, x-4, 4, "! "+p.SourceErr.Error(), warn)
 			} else {
@@ -158,6 +167,7 @@ func (m *model) drawDetail(c *canvas, p *inventory.Project, x, bottom int) {
 	}
 	end := c.put(2, 3, p.LiveTag, blue)
 	c.put(end, 3, "  en ligne depuis "+formatAge(m.now.Sub(state.LiveSince(p.Records))), plain)
+	drawListening(c, 2, 4, x-4, p)
 
 	y := 5
 	if long != "" {
@@ -232,9 +242,14 @@ func (m *model) drawContainers(c *canvas, p *inventory.Project, x, y, room int, 
 	for _, ct := range shown {
 		c.put(x, y, cut(ct.Service, columns[0]-x-1), plain)
 		word, s := containerState(ct)
+		if ct.State == "exited" && state.Stopped(p.Records) != nil {
+			// L'arrêt est voulu : ce n'est pas une alerte.
+			s = dim
+		}
 		c.put(columns[0], y, word, s)
 		for _, u := range m.measured[p.Name] {
-			if u.Name == ct.Name {
+			// La dernière mesure d'un conteneur arrêté ne vaut plus rien.
+			if u.Name == ct.Name && inventory.Healthy(ct) {
 				c.put(columns[1], y, formatCPU(u.CPU), plain)
 				c.put(columns[2], y, formatBytes(u.Memory), plain)
 			}

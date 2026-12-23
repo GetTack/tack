@@ -62,7 +62,7 @@ func (m *model) drawVersion(c *canvas) {
 }
 
 var screenTitles = map[screen]string{
-	screenPlan: "déployer", screenDeploy: "déroulement", screenRollback: "revenir en arrière",
+	screenPlan: "déployer", screenDeploy: "déroulement", screenRollback: "revenir en arrière", screenDown: "arrêter",
 	screenLogs: "logs", screenStats: "stats",
 }
 
@@ -98,7 +98,7 @@ func (m *model) drawInput(c *canvas) {
 func drawHelp(c *canvas) {
 	lines := []hint{
 		{"↑ ↓  ou  j k", "se déplacer"}, {"← →", "changer la vue du bas"}, {"↵", "ouvrir, confirmer"}, {"Échap", "revenir"},
-		{"d", "déployer (plan, puis confirmation)"}, {"r", "revenir en arrière"}, {"l", "logs"},
+		{"d", "déployer (plan, puis confirmation)"}, {"r", "revenir en arrière"}, {"x", "arrêter le projet"}, {"l", "logs"},
 		{"s", "chercher un projet, ou ses stats"}, {"/", "filtrer les logs"}, {"u", "mettre tack à jour, s'il y a une nouvelle version"}, {"q", "quitter"},
 	}
 	const w = 72

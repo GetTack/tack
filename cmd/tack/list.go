@@ -49,6 +49,8 @@ func cmdList(args []string, stdout, stderr io.Writer) int {
 
 func describeLast(p *inventory.Project) string {
 	switch {
+	case p.Last != nil && p.Last == state.Stopped(p.Records):
+		return "arrêté " + formatTime(p.Last.StartedAt)
 	case p.Last != nil:
 		return p.Last.Status + " " + formatTime(p.Last.StartedAt)
 	case len(p.Problems) > 0:

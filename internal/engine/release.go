@@ -30,10 +30,28 @@ func otherSlot(slot string) string {
 	return config.SlotA
 }
 
+// trialSlot choisit l'emplacement du prochain essai : jamais celui que la porte
+// ou le proxy vise encore, même si le projet a été arrêté depuis. Un essai qui
+// n'est pas resté en production laisse sa place au suivant.
+func trialSlot(history []*state.Record) string {
+	for _, r := range history {
+		switch {
+		case r.Slot != "" && r.Installed():
+			return otherSlot(r.Slot)
+		case r.Slot != "":
+			return r.Slot
+		case r.Kind != state.KindDown && (r.Status == state.StatusSucceeded || r.Status == state.StatusRolledBack):
+			// Version installée sans release : aucun emplacement n'est visé.
+			return config.SlotA
+		}
+	}
+	return config.SlotA
+}
+
 // prepareRelease choisit l'emplacement de l'essai et la version de retour.
 func (d *deployment) prepareRelease(rec *state.Record, history []*state.Record) {
 	rec.PreviousSlot = state.LiveSlot(history)
-	rec.Slot = otherSlot(rec.PreviousSlot)
+	rec.Slot = trialSlot(history)
 	d.targetTag, d.targetID = state.ReleaseTarget(history)
 	d.switchUncertain = state.SwitchUncertain(history)
 	d.steps = stepsForSlots(d.steps, rec.PreviousSlot)
@@ -55,6 +73,10 @@ func (d *deployment) stepSlot(step config.Step) string {
 		return d.rec.Slot
 	case config.ReleaseStopOld, config.ReleaseSwitchBack:
 		return d.rec.PreviousSlot
+	case config.ReleaseStopA:
+		return config.SlotA
+	case config.ReleaseStopB:
+		return config.SlotB
 	default:
 		return ""
 	}
@@ -93,6 +115,9 @@ func (d *deployment) releaseAction(ctx context.Context, step config.Step, v vars
 		return d.watch(ctx, step, v, out)
 	case config.ReleaseStopOld:
 		return d.stopSlot(ctx, v, out)
+	case config.ReleaseStopA, config.ReleaseStopB:
+		// Sans prévenir la porte : un projet doit pouvoir s'arrêter sans elle.
+		return d.runScript(ctx, step.Run, step.Workdir, v, out)
 	default:
 		return fmt.Errorf("étape de release inconnue : %s", step.Uses)
 	}

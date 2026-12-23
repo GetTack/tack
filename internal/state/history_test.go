@@ -316,3 +316,42 @@ func TestLiveSinceSpansFailedAttempts(t *testing.T) {
 		t.Error("sans version en production, la date doit être nulle")
 	}
 }
+
+func down(id, status, tag string) *state.Record {
+	return &state.Record{ID: id, Kind: state.KindDown, Status: status, SHA: sha(tag), Tag: tag}
+}
+
+func TestDownLeavesNoLiveVersion(t *testing.T) {
+	a := deploy("1", state.StatusSucceeded, "a1b2c3d")
+	stopped := down("2", state.StatusSucceeded, a.Tag)
+	failed := deploy("3", state.StatusFailed, "b2c3d4e")
+	for name, c := range map[string]struct {
+		records []*state.Record
+		live    string
+		stopped bool
+	}{
+		"arrêté":                       {[]*state.Record{stopped, a}, "", true},
+		"arrêt raté":                   {[]*state.Record{down("2", state.StatusFailed, a.Tag), a}, a.Tag, false},
+		"déploiement raté depuis":      {[]*state.Record{failed, stopped, a}, "", true},
+		"remis en ligne par un deploy": {[]*state.Record{deploy("4", state.StatusSucceeded, "b2c3d4e"), stopped, a}, "b2c3d4e", false},
+		"remis en ligne par un retour": {[]*state.Record{manualRollback("4", state.StatusSucceeded, a), stopped, a}, a.Tag, false},
+	} {
+		if tag, _ := state.LiveVersion(c.records); tag != c.live {
+			t.Errorf("%s : en ligne %q, attendu %q", name, tag, c.live)
+		}
+		if got := state.Stopped(c.records) != nil; got != c.stopped {
+			t.Errorf("%s : arrêté %v", name, got)
+		}
+	}
+
+	records := []*state.Record{failed, stopped, a}
+	if tag, _ := state.RollbackTarget(records, "c3d4e5f"); tag != "" {
+		t.Errorf("un échec relancerait %s, que l'utilisateur avait arrêté", tag)
+	}
+	if target, err := state.FindRollbackTarget(records, ""); err != nil || target != a {
+		t.Errorf("retour manuel : %v, %v", target, err)
+	}
+	if pruned := state.ToPrune(records, 1); len(pruned) != 0 {
+		t.Errorf("supprimer %v ferait oublier l'arrêt", pruned)
+	}
+}

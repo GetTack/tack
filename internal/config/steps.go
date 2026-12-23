@@ -21,13 +21,18 @@ var (
 	headerNameRe = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_|~-]+$`)
 )
 
-// stepList distingue les étapes principales de celles du bloc rollback.
+// stepList distingue les étapes principales de celles des blocs rollback et down.
 type stepList int
 
 const (
 	mainSteps stepList = iota
 	rollbackSteps
+	downSteps
 )
+
+// Placeholder occupe, dans le modèle de tack init, la place des commandes à
+// écrire : tack refuse de déployer tant qu'il y est.
+const Placeholder = "A_REMPLACER"
 
 func (v *validator) steps(base fieldPath, specs []StepSpec, c *Compose, r *Release, list stepList) []Step {
 	if len(specs) == 0 {
@@ -92,7 +97,12 @@ func (v *validator) step(p fieldPath, spec StepSpec, c *Compose, list stepList) 
 	if spec.Run == "" && spec.Check == nil && spec.Uses == "" {
 		v.errorf(p, "étape vide : run, check ou uses est requis")
 	}
+	if strings.Contains(spec.Run, Placeholder) {
+		v.errorf(p.key("run"), "commande du modèle à remplacer par la vôtre (%s) : tack ne déploie rien tant qu'elle est là", Placeholder)
+	}
 	switch {
+	case list == downSteps && spec.OnFail == OnFailRollback:
+		v.errorf(p.key("on_fail"), "rollback n'a pas de sens dans le bloc down (abort ou continue)")
 	case list == rollbackSteps && spec.OnFail != "":
 		v.warnf(p.key("on_fail"), "ignoré dans le bloc rollback : tout échec y arrête le rollback")
 	case s.OnFail == "":
@@ -121,13 +131,22 @@ func (v *validator) expandUses(p fieldPath, spec StepSpec, c *Compose, list step
 			v.errorf(up, "%s est interdit dans le bloc rollback : utilisez compose/rollback", spec.Uses)
 			return
 		}
+		if list == downSteps {
+			v.errorf(up, "%s est interdit dans le bloc down : utilisez compose/stop", spec.Uses)
+			return
+		}
 	case UsesRollback:
-		if list == mainSteps {
+		if list != rollbackSteps {
 			v.errorf(up, "compose/rollback est réservé au bloc rollback")
 			return
 		}
+	case UsesStop:
+		if list != downSteps {
+			v.errorf(up, "compose/stop est réservé au bloc down")
+			return
+		}
 	default:
-		v.errorf(up, "raccourci « %s » inconnu (compose/pull, compose/build, compose/up, compose/prune, compose/rollback, release)", spec.Uses)
+		v.errorf(up, "raccourci « %s » inconnu (compose/pull, compose/build, compose/up, compose/prune, compose/rollback, compose/stop, release)", spec.Uses)
 		return
 	}
 	if c == nil {
@@ -160,6 +179,10 @@ func (v *validator) expandUses(p fieldPath, spec StepSpec, c *Compose, list step
 			s.Check = composeHealthCheck(c)
 		}
 		defaultOnFail = OnFailRollback
+	case UsesStop:
+		// stop et non down : down détacherait les volumes anonymes, et une base
+		// de données paraîtrait vide au prochain démarrage.
+		s.Run = compose + " stop"
 	case UsesPrune:
 		// Exécuté par tack lui-même : voir engine.
 		defaultOnFail = OnFailContinue

@@ -23,6 +23,7 @@ type File struct {
 	Steps    []StepSpec    `yaml:"steps"`
 	Release  *ReleaseSpec  `yaml:"release"`
 	Rollback *RollbackSpec `yaml:"rollback"`
+	Down     *DownSpec     `yaml:"down"`
 	Notify   *NotifySpec   `yaml:"notify"`
 	History  HistorySpec   `yaml:"history"`
 }
@@ -110,6 +111,11 @@ type CommandCheck struct {
 
 // RollbackSpec décrit les étapes du retour arrière.
 type RollbackSpec struct {
+	Steps []StepSpec `yaml:"steps"`
+}
+
+// DownSpec décrit l'arrêt du projet.
+type DownSpec struct {
 	Steps []StepSpec `yaml:"steps"`
 }
 

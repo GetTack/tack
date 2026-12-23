@@ -221,7 +221,7 @@ func TestRefusedDeployShowsWhy(t *testing.T) {
 	f.press("d", "enter")
 	f.finish()
 	f.reload()
-	f.expect("tack n'a pas démarré le déploiement", "verrou détenu par alice")
+	f.expect("tack a refusé de démarrer", "verrou détenu par alice")
 	f.press("enter")
 	if f.screen != screenProject {
 		t.Errorf("écran %d après la fin", f.screen)

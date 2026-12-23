@@ -179,6 +179,11 @@ rollback:
       check:
         http: { url: http://127.0.0.1:3000/health, status: 200 }
 
+down:                             # ce que lance tack down
+  steps:
+    - name: stop
+      run: docker compose stop
+
 notify:
   on: [succeeded, failed, rolled_back, rollback_failed, aborted]
   channels:
@@ -222,10 +227,10 @@ Chaque étape reçoit l'environnement du processus, puis `env_file`, puis les va
 | `TACK_NAME` | nom du projet |
 | `TACK_ID` | identifiant du déploiement (`20261214-153012-a1b2c3d`) |
 | `TACK_SHA`, `TACK_SHA_SHORT` | commit déployé ; vides sans dépôt Git |
-| `TACK_TAG` | SHA court, ou date du déploiement sans dépôt Git (`20261223-021500`) ; pendant un rollback, le tag de la version restaurée |
+| `TACK_TAG` | SHA court, ou date du déploiement sans dépôt Git (`20261223-021500`) ; pendant un rollback, le tag de la version restaurée ; pendant un arrêt, celui de la version arrêtée |
 | `TACK_PREVIOUS_TAG` | version remplacée |
 | `TACK_BRANCH` | branche courante |
-| `TACK_KIND` | `deploy` ou `rollback` |
+| `TACK_KIND` | `deploy`, `rollback` ou `down` |
 | `TACK_TRIGGERED_BY` | compte Linux qui a lancé tack, établi par le système (`$USER` est ignoré) |
 
 tack n'interpole pas `run` : c'est le shell qui développe `$VAR`. tack interpole `${VAR}` uniquement dans les champs non shell, c'est-à-dire les paramètres de `check` (sauf `command`) et les champs de `notify`. `$$` y donne un `$` littéral, et une variable inconnue est une erreur de validation.
@@ -238,6 +243,7 @@ tack n'interpole pas `run` : c'est le shell qui développe `$VAR`. tack interpol
 | `compose/build` | `docker compose build <services>` (images taguées `TACK_TAG`) | `abort` |
 | `compose/up` | `up -d --no-build`, puis attend que les services soient dans l'état `compose.health` (limite `health_timeout`, 2m par défaut). Étape d'activation | `rollback` |
 | `compose/rollback` | comme `up`, avec `TACK_TAG` = la cible. Réservé au bloc `rollback` | |
+| `compose/stop` | `docker compose stop` : arrête tous les services du fichier, sans rien supprimer. Réservé au bloc `down` | `abort` |
 | `compose/prune` | supprime les images des services au-delà de `keep_images` | `continue` |
 
 Une étape `uses` peut surcharger `name`, `timeout`, `on_fail`, `check` et `env`, mais pas `run`.
@@ -282,8 +288,9 @@ release:
 | `tack list [--scan DOSSIER]` | projets du serveur : version en production, dernier déploiement, conteneurs de la section `compose` ; `--scan` ajoute ceux jamais déployés |
 | `tack plan` | simulation : source, version en prod, cible de rollback, étapes développées, checks, notifications |
 | `tack validate` | valide `tack.yml` et `env_file` |
-| `tack init` | génère un `tack.yml` (modèle Compose si un fichier compose existe) |
+| `tack init` | génère un `tack.yml` (modèle Compose si un fichier compose existe). Le modèle générique contient des `A_REMPLACER` : tack refuse de déployer tant qu'il en reste |
 | `tack rollback [id\|sha] [--yes]` | revient à une version déployée avec succès (confirmation demandée) |
+| `tack down [--yes]` | arrête ce que le projet a déployé (confirmation demandée) |
 | `tack status` | version en production, dernier déploiement, déploiement en cours |
 | `tack history [-n N]` | liste des déploiements |
 | `tack logs [id]` | log d'un déploiement (le dernier par défaut) |
@@ -298,9 +305,20 @@ Options : `-f/--file`, `--pull`, `--allow-dirty`, `--wait <durée>`, `--no-notif
 
 ### Interface
 
-`tack` montre tous les projets du serveur : version en ligne, commits à déployer, conteneurs et leur charge, derniers déploiements et qui les a lancés. On y déploie (`d`), on revient en arrière (`r`), on lit les logs (`l`) ; `?` liste les touches. Il faut un terminal de 80 × 24 au moins.
+`tack` montre tous les projets du serveur : version en ligne, commits à déployer, conteneurs et leur charge, derniers déploiements et qui les a lancés. On y déploie (`d`), on revient en arrière (`r`), on arrête un projet (`x`), on lit les logs (`l`) ; `?` liste les touches. Il faut un terminal de 80 × 24 au moins.
 
 Déployer passe toujours par le plan, puis une confirmation. Le déploiement tourne à part : quitter l'interface ou perdre la connexion SSH ne l'arrête pas. `s` cherche les projets jamais déployés d'un dossier.
+
+L'adresse affichée est celle de la porte, ou les ports publiés par Docker (section `compose`). Sinon, tack ne connaît que l'adresse du dernier check, et l'affiche comme « testé sur ».
+
+### Arrêter un projet
+
+`tack down` lance le bloc `down`. Sans ce bloc, la section `release` arrête ses deux emplacements avec `release.stop`, et la section `compose` arrête tous les services du fichier. Sans rien de tout cela, tack refuse et montre quoi écrire.
+
+- tack ne supprime ni image, ni conteneur, ni volume de lui-même ; un bloc `down` fait ce que vous y écrivez.
+- `tack deploy` ou `tack rollback` remettent le projet en ligne. Si ce déploiement échoue, tack ne relance pas la version arrêtée.
+- La porte reste ouverte et ferme les connexions reçues : c'est un service à part.
+- Avec `restart: always`, Docker relance un conteneur arrêté au redémarrage du serveur. Préférez `restart: unless-stopped`.
 
 | Code | Sens |
 |---|---|

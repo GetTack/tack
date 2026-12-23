@@ -48,7 +48,9 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stdout, p.Name)
 	liveTag, liveID := state.LiveVersion(records)
-	if liveTag == "" {
+	if stopped := state.Stopped(records); stopped != nil {
+		fmt.Fprintf(stdout, "  en prod    aucune version (projet arrêté le %s)\n", formatTime(stopped.StartedAt))
+	} else if liveTag == "" {
 		fmt.Fprintln(stdout, "  en prod    aucune version (aucun déploiement réussi)")
 	} else {
 		live := state.Find(records, liveID)

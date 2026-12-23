@@ -22,6 +22,7 @@ const (
 	UsesUp       = "compose/up"
 	UsesRollback = "compose/rollback"
 	UsesPrune    = "compose/prune"
+	UsesStop     = "compose/stop"
 )
 
 // Variables intégrées, fournies à chaque étape.
@@ -77,7 +78,10 @@ type Project struct {
 	Release *Release
 	Steps   []Step
 	// Rollback vaut nil si aucun retour arrière n'est décrit.
-	Rollback    []Step
+	Rollback []Step
+	// Down liste les étapes de tack down, nil si rien ne dit comment arrêter
+	// le projet.
+	Down        []Step
 	Notify      Notify
 	HistoryKeep int
 }

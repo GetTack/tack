@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/gettack/tack/internal/config"
+	"github.com/gettack/tack/internal/engine"
 	"github.com/gettack/tack/internal/inventory"
 	"github.com/gettack/tack/internal/logx"
 	"github.com/gettack/tack/internal/state"
@@ -12,10 +13,15 @@ import (
 func (m *model) drawProject(c *canvas) {
 	p := m.current()
 	if p.LiveTag == "" {
-		c.put(2, 2, "aucune version en ligne", bold)
+		text := "aucune version en ligne"
+		if stopped := state.Stopped(p.Records); stopped != nil {
+			text = "arrêté depuis " + formatAge(m.now.Sub(stopped.StartedAt))
+		}
+		c.put(2, 2, text, bold)
 	} else {
 		x := c.put(2, 2, p.LiveTag, bold)
 		c.put(x, 2, "  en ligne depuis "+formatAge(m.now.Sub(state.LiveSince(p.Records))), plain)
+		drawListening(c, 2, 3, c.w-4, p)
 	}
 	c.right(2, cutPath(p.Dir(), c.w-50), dim)
 	m.drawSlots(c, p)
@@ -51,7 +57,7 @@ func (m *model) drawProject(c *canvas) {
 		c.put(2, y, "Pas encore en ligne", dim)
 		drawCommits(c, p, y+1, c.h-3-y, c.w-2)
 	}
-	drawKeys(c, hint{"d", "déployer"}, hint{"r", "revenir"}, hint{"↵", "log"}, hint{"s", "stats"}, hint{"Échap", "projets"}, hint{"?", "aide"})
+	drawKeys(c, hint{"d", "déployer"}, hint{"r", "revenir"}, hint{"↵", "log"}, hint{"s", "stats"}, hint{"x", "arrêter"}, hint{"Échap", "projets"}, hint{"?", "aide"})
 }
 
 // drawRecord écrit un déploiement sur la ligne y.
@@ -82,7 +88,9 @@ func (m *model) drawSlots(c *canvas, p *inventory.Project) {
 	}
 	r, live := p.Config.Release, state.LiveSlot(p.Records)
 	if live == "" {
-		drawRoute(c, 2, 4, p)
+		if p.LiveTag != "" {
+			drawRoute(c, 2, 4, p)
+		}
 		return
 	}
 	c.put(2, 4, "visiteurs", plain)
@@ -106,7 +114,11 @@ func (m *model) drawSlots(c *canvas, p *inventory.Project) {
 func (m *model) drawRollback(c *canvas) {
 	p := m.current()
 	c.put(2, 2, "Choisissez la version à remettre en ligne", bold)
-	c.put(2, 3, "en ligne : "+p.LiveTag, dim)
+	live := p.LiveTag
+	if live == "" {
+		live = "rien"
+	}
+	c.put(2, 3, "en ligne : "+live, dim)
 	choices := state.RollbackChoices(p.Records)
 	switch {
 	case len(p.Config.Rollback) == 0:
@@ -135,7 +147,7 @@ func (m *model) drawRollback(c *canvas) {
 	}
 	y := 6 + len(shown)
 	target := choices[m.cursor]
-	x := c.put(2, y, p.LiveTag, plain)
+	x := c.put(2, y, live, plain)
 	x = c.put(x, y, "  ──▶  ", blue)
 	c.put(x, y, target.Tag, bold)
 	for i, line := range rollbackSteps(p, target.Tag) {
@@ -156,13 +168,14 @@ func rollbackSteps(p *inventory.Project, tag string) []string {
 		}
 		return lines
 	}
-	slot := config.SlotA
-	if state.LiveSlot(p.Records) == config.SlotA {
-		slot = config.SlotB
-	}
-	return []string{
+	slot := engine.NewPreview(p.Config, p.Records, tag).TrialSlot
+	lines := []string{
 		tag + " démarre à côté, emplacement " + slot + portSuffix(r.Ports[slot]),
 		"tack la teste, puis bascule",
-		"il la surveille " + logx.FormatDuration(r.Watch) + ", puis arrête l'autre",
+		"il la surveille " + logx.FormatDuration(r.Watch),
 	}
+	if state.LiveSlot(p.Records) != "" {
+		lines[2] += ", puis arrête l'autre"
+	}
+	return lines
 }

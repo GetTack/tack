@@ -48,7 +48,7 @@ func (v vars) list() []string {
 	return out
 }
 
-// builtins renvoie les variables intégrées. kind vaut deploy ou rollback ;
+// builtins renvoie les variables intégrées. kind vaut deploy, rollback ou down ;
 // tag est la version installée (la cible pendant un rollback), previous la
 // version remplacée.
 func builtins(rec *state.Record, kind, tag, previous string) map[string]string {

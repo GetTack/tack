@@ -99,8 +99,7 @@ func cmdRollback(args []string, stdout, stderr io.Writer) int {
 		opts.Ref = positional[0]
 	}
 	if !yes {
-		if !isTerminal(os.Stdin) {
-			fmt.Fprintln(stdout, "✗ pas de terminal pour confirmer le rollback : relancez avec --yes")
+		if !canConfirm(stdout) {
 			return engine.ExitFailed
 		}
 		opts.Confirm = func(ctx context.Context, question string) bool { return confirm(ctx, stdout, question) }
@@ -110,6 +109,42 @@ func cmdRollback(args []string, stdout, stderr io.Writer) int {
 	opts.Verbose = f.verboseOutput()
 	opts.Signals = deploySignals()
 	return engine.Rollback(opts)
+}
+
+func cmdDown(args []string, stdout, stderr io.Writer) int {
+	f := newFlags("down").withAllowRoot()
+	var opts engine.DownOptions
+	var yes bool
+	f.BoolVar(&yes, "yes", false, "")
+	f.BoolVar(&yes, "y", false, "")
+	f.DurationVar(&opts.Wait, "wait", 0, "")
+	f.BoolVar(&opts.NoNotify, "no-notify", false, "")
+	if _, code, ok := f.parse(args, 0, stdout, stderr); !ok {
+		return code
+	}
+	if !yes {
+		if !canConfirm(stdout) {
+			return engine.ExitFailed
+		}
+		opts.Confirm = func(ctx context.Context, question string) bool { return confirm(ctx, stdout, question) }
+	}
+	if !f.acceptRoot(stdout) {
+		return engine.ExitAborted
+	}
+	opts.ConfigPath = f.file
+	opts.Console = stdout
+	opts.Verbose = f.verboseOutput()
+	opts.Signals = deploySignals()
+	return engine.Down(opts)
+}
+
+// canConfirm indique qu'un terminal permet de répondre à une confirmation.
+func canConfirm(stdout io.Writer) bool {
+	if isTerminal(os.Stdin) {
+		return true
+	}
+	fmt.Fprintln(stdout, "✗ pas de terminal pour confirmer : relancez avec --yes")
+	return false
 }
 
 func cmdNotify(args []string, stdout, stderr io.Writer) int {

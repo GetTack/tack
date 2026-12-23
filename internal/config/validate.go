@@ -87,6 +87,7 @@ func (v *validator) resolve(f *File) *Project {
 	p.Release = v.release(f.Release)
 	p.Steps = v.steps(fieldPath{"steps"}, f.Steps, p.Compose, p.Release, mainSteps)
 	p.Rollback = v.rollback(f.Rollback, p.Compose, p.Release)
+	p.Down = v.down(f.Down, p.Compose, p.Release)
 	for _, s := range p.Steps {
 		if s.Activates() && p.Rollback == nil {
 			v.errorf(fieldPath{"steps"}.index(s.index).key("on_fail"), "on_fail: rollback demande un bloc rollback (ou une section compose, qui fournit compose/rollback)")
@@ -209,6 +210,7 @@ func (v *validator) checkUniqueNames(p *Project) {
 	}
 	check(fieldPath{"steps"}, p.Steps)
 	check(fieldPath{"rollback", "steps"}, p.Rollback)
+	check(fieldPath{"down", "steps"}, p.Down)
 }
 
 // channelFields liste, par type de canal, les champs requis et optionnels,

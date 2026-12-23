@@ -90,6 +90,14 @@ func formatCPU(percent float64) string {
 
 // outcome décrit l'état d'un déploiement : signe, mot et style.
 func outcome(r *state.Record) (sign, word string, s style) {
+	if r.Kind == state.KindDown {
+		switch r.Status {
+		case state.StatusSucceeded:
+			return "○", "arrêté", dim
+		case state.StatusFailed:
+			return "✗", "arrêt raté", bad
+		}
+	}
 	switch r.Status {
 	case state.StatusSucceeded:
 		if r.Kind == state.KindRollback {

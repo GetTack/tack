@@ -27,7 +27,7 @@ func NewPreview(p *config.Project, history []*state.Record, tag string) Preview 
 		return pv
 	}
 	pv.TargetTag, pv.TargetID = state.ReleaseTarget(history)
-	pv.TrialSlot = otherSlot(pv.LiveSlot)
+	pv.TrialSlot = trialSlot(history)
 	pv.Steps = stepsForSlots(p.Steps, pv.LiveSlot)
 	return pv
 }

@@ -14,25 +14,51 @@ import (
 // l'historique, et l'enregistrement du deploy qui l'a construite : le
 // dernier deploy SUCCEEDED, la cible d'un deploy ROLLED_BACK ou celle d'un
 // rollback manuel réussi, selon le plus récent. Les états FAILED, ABORTED et
-// ROLLBACK_FAILED sont ignorés, sauf une release déjà confirmée.
+// ROLLBACK_FAILED sont ignorés, sauf une release déjà confirmée. Vide si le
+// projet a été arrêté depuis.
 func LiveVersion(records []*Record) (tag, id string) {
+	r := lastChange(records)
+	switch {
+	case r == nil || r.Kind == KindDown:
+		return "", ""
+	case r.Kind == KindDeploy && r.Installed():
+		return r.Tag, r.ID
+	}
+	return r.Rollback.TargetTag, r.Rollback.TargetID
+}
+
+// lastChange renvoie le dernier enregistrement qui a changé la version en
+// production, nil s'il n'y en a pas.
+func lastChange(records []*Record) *Record {
 	for _, r := range records {
 		switch {
-		case r.Kind == KindDeploy && r.installed():
-			return r.Tag, r.ID
-		case r.Kind == KindDeploy && r.Status == StatusRolledBack && r.Rollback != nil:
-			return r.Rollback.TargetTag, r.Rollback.TargetID
-		case r.Kind == KindRollback && r.installed() && r.Rollback != nil:
-			return r.Rollback.TargetTag, r.Rollback.TargetID
+		case r.Kind == KindDeploy && r.Installed(),
+			r.Kind == KindDeploy && r.Status == StatusRolledBack && r.Rollback != nil,
+			r.Kind == KindRollback && r.Installed() && r.Rollback != nil,
+			r.Kind == KindDown && r.Status == StatusSucceeded:
+			return r
 		}
 	}
-	return "", ""
+	return nil
+}
+
+// Stopped renvoie l'arrêt qui a retiré le projet de la production, nil s'il
+// n'a pas été arrêté ou s'il a été remis en ligne depuis.
+func Stopped(records []*Record) *Record {
+	if r := lastChange(records); r != nil && r.Kind == KindDown {
+		return r
+	}
+	return nil
 }
 
 // RollbackTarget renvoie la cible du rollback automatique d'un déploiement
 // du tag current : la version en production si elle diffère de current,
-// sinon le dernier deploy SUCCEEDED d'un autre tag. Vide s'il n'y en a pas.
+// sinon le dernier deploy SUCCEEDED d'un autre tag. Vide s'il n'y en a pas, ou
+// si le projet était arrêté : un échec ne doit pas relancer ce qui ne tournait pas.
 func RollbackTarget(records []*Record, current string) (tag, id string) {
+	if Stopped(records) != nil {
+		return "", ""
+	}
 	if tag, id := LiveVersion(records); tag != "" && tag != current {
 		return tag, id
 	}
@@ -137,11 +163,14 @@ func matches(r *Record, ref string) bool {
 
 // ToPrune renvoie les IDs à supprimer pour ne garder que les keep
 // enregistrements les plus récents. Ne supprime jamais la version en
-// production, le dernier deploy SUCCEEDED, ni la cible par défaut d'un
-// rollback manuel.
+// production, l'enregistrement qui l'établit, le dernier deploy SUCCEEDED, ni
+// la cible par défaut d'un rollback manuel.
 func ToPrune(records []*Record, keep int) []string {
 	liveTag, liveID := LiveVersion(records)
 	protected := []string{liveID}
+	if r := lastChange(records); r != nil {
+		protected = append(protected, r.ID)
+	}
 	if r := lastSucceededDeploy(records, ""); r != nil {
 		protected = append(protected, r.ID)
 	}

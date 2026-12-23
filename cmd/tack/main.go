@@ -31,6 +31,7 @@ Utilisation :
   tack validate              valide tack.yml et env_file
   tack init                  génère un tack.yml
   tack rollback [id|sha]     revient à une version déployée avec succès
+  tack down                  arrête ce que le projet a déployé
   tack list [--scan DOSSIER] projets du serveur, avec leur version et leurs conteneurs
   tack status                version en production, dernier déploiement, verrou
   tack history [-n N]        liste des déploiements
@@ -58,7 +59,7 @@ Codes de sortie : 0 succès · 1 échec · 2 rollback effectué · 3 rollback en
 interne.
 `
 
-var commands = []string{"deploy", "list", "plan", "validate", "init", "rollback", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
+var commands = []string{"deploy", "list", "plan", "validate", "init", "rollback", "down", "status", "history", "logs", "door", "notify", "version", "update", "uninstall", "help"}
 
 // valueFlags prennent une valeur dans l'argument suivant.
 var valueFlags = []string{"-f", "--file", "-file", "--wait", "-wait", "-n", "--n", "--scan", "-scan"}
@@ -88,6 +89,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdInit(rest, stdout, stderr)
 	case "rollback":
 		return cmdRollback(rest, stdout, stderr)
+	case "down":
+		return cmdDown(rest, stdout, stderr)
 	case "status":
 		return cmdStatus(rest, stdout, stderr)
 	case "history":

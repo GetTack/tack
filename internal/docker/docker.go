@@ -108,6 +108,16 @@ type Container struct {
 	Service string `json:"Service"`
 	State   string `json:"State"`
 	Health  string `json:"Health"`
+	// Publishers liste ses ports, publiés ou non sur le serveur.
+	Publishers []Publisher `json:"Publishers"`
+}
+
+// Publisher est un port d'un conteneur. PublishedPort vaut 0 s'il n'est pas
+// ouvert sur le serveur.
+type Publisher struct {
+	URL           string `json:"URL"`
+	PublishedPort int    `json:"PublishedPort"`
+	Protocol      string `json:"Protocol"`
 }
 
 // ComposePS liste les conteneurs (arrêtés compris) des services donnés, ou

@@ -28,6 +28,7 @@ func IsFinal(status string) bool {
 const (
 	KindDeploy   = "deploy"
 	KindRollback = "rollback"
+	KindDown     = "down"
 )
 
 // Causes d'un état final autre que SUCCEEDED.
@@ -48,8 +49,8 @@ const (
 	StepSkipped  = "SKIPPED"
 )
 
-// Record est un déploiement (kind deploy) ou un rollback manuel (kind
-// rollback). Il est réécrit à chaque changement d'état, pour qu'un processus
+// Record est un déploiement (kind deploy), un rollback manuel (kind rollback)
+// ou un arrêt du projet (kind down). Il est réécrit à chaque changement d'état, pour qu'un processus
 // disparu laisse une trace exploitable.
 type Record struct {
 	ID      string `json:"id"`
@@ -64,7 +65,7 @@ type Record struct {
 	SHA string `json:"sha"`
 	// Tag est la version installée par cet enregistrement : le SHA court
 	// pour un deploy (l'ID, donc la date, sans dépôt Git), le tag de la cible
-	// pour un rollback manuel.
+	// pour un rollback manuel, la version arrêtée pour un down.
 	Tag    string `json:"tag"`
 	Branch string `json:"branch,omitempty"`
 	Dirty  bool   `json:"dirty,omitempty"`

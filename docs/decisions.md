@@ -78,6 +78,13 @@ Ce document recense les points où l'implémentation précise ou modifie la spé
 53. **Git n'est pas obligatoire.** tack a besoin d'un nom unique par version, pas d'un commit. Sans dépôt, le tag est l'ID de l'enregistrement, donc la date UTC : `sha` reste vide, sans faux SHA. On perd le lien entre une version et son code exact, ce que tack affiche (« sans Git, version datée »).
 54. **Un dépôt illisible n'est pas une absence de dépôt.** Si un `.git` existe dans le dossier ou un parent, tack refuse de déployer plutôt que de passer en silence aux versions datées.
 
+## Arrêt d'un projet
+
+55. **`compose/stop` et non `compose/down`** : `down` supprime les conteneurs et détache leurs volumes anonymes. Une base de données paraîtrait vide au démarrage suivant. Contrepartie : un service en `restart: always` repart avec Docker.
+56. **Un arrêt est un enregistrement** de type `down`. Il efface la version en production, et l'échec d'un déploiement suivant ne relance rien : l'utilisateur avait choisi l'arrêt.
+57. **Après un arrêt, l'essai évite l'emplacement que la porte ou le proxy vise encore**, sinon des visiteurs atteindraient une version pas encore testée.
+58. **Le modèle de `tack init` ne se déploie pas tel quel** (`A_REMPLACER`) : des `echo` donnaient l'impression d'un vrai déploiement.
+
 ## Question ouverte
 
 - **Rollback depuis un git worktree** au SHA cible, pour que le rollback utilise les fichiers compose de l'ancienne version. Hors MVP. À avancer si les fichiers compose changent souvent.

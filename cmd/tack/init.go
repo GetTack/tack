@@ -13,6 +13,7 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/gettack/tack/internal/config"
 	"github.com/gettack/tack/internal/docker"
 	"github.com/gettack/tack/internal/engine"
 )
@@ -32,16 +33,17 @@ git:
   pull: false # true : fetch + merge --ff-only avant chaque déploiement
 
 steps:
-  # Remplacez les commandes. TACK_TAG vaut le SHA court du commit (la date sans Git) :
-  # c'est lui qui doit identifier la version installée (image, dossier…).
+  # Remplacez chaque A_REMPLACER par votre commande : d'ici là, tack ne déploie rien.
+  # TACK_TAG vaut le SHA court du commit (la date sans Git) : c'est lui qui doit
+  # identifier la version installée (image, dossier…).
   - name: build
-    run: echo "construire la version ${TACK_TAG}"
+    run: A_REMPLACER # ex. docker build -t {{.Name}}:${TACK_TAG} .
 
   - name: start
-    run: echo "démarrer la version ${TACK_TAG}"
+    run: A_REMPLACER # ex. ./deploy/start.sh ${TACK_TAG}
     check:
       http:
-        url: http://127.0.0.1:8080/health
+        url: http://127.0.0.1:8080/health # l'adresse où votre appli répond
         status: 200
       retries: 10
       interval: 3s
@@ -53,7 +55,13 @@ rollback:
   steps:
     # Pendant un rollback, TACK_TAG vaut la version à restaurer.
     - name: start-previous
-      run: echo "redémarrer la version ${TACK_TAG}"
+      run: A_REMPLACER # ex. ./deploy/start.sh ${TACK_TAG}
+
+# Ce que lance tack down pour tout arrêter.
+down:
+  steps:
+    - name: stop
+      run: A_REMPLACER # ex. systemctl stop {{.Name}}
 
 history:
   keep: 20
@@ -84,7 +92,7 @@ steps:
   #   reversible: false
   - uses: compose/up # étape d'activation : rollback automatique en cas d'échec
   - uses: compose/prune
-# Pas de bloc rollback : compose/rollback est utilisé par défaut.
+# Pas de bloc rollback ni down : compose/rollback et compose/stop sont utilisés par défaut.
 
 history:
   keep: 20
@@ -151,11 +159,11 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "✗ écriture de %s : %v\n", f.file, err)
 		return engine.ExitFailed
 	}
-	kind := "modèle générique"
+	kind, next := "modèle générique", "remplacez les commandes "+config.Placeholder
 	if data.ComposeFile != "" {
-		kind = "modèle Docker Compose, d'après " + data.ComposeFile
+		kind, next = "modèle Docker Compose, d'après "+data.ComposeFile, "relisez-le"
 	}
-	fmt.Fprintf(stdout, "✓ %s créé (%s)\nEnsuite : relisez-le, puis tack validate et tack plan.\n", f.file, kind)
+	fmt.Fprintf(stdout, "✓ %s créé (%s)\nEnsuite : %s, puis tack validate et tack plan.\n", f.file, kind, next)
 	return 0
 }
 

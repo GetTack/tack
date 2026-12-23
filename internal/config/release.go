@@ -17,6 +17,8 @@ const (
 	ReleaseWatch      = "release/watch"
 	ReleaseStopOld    = "release/stop-old"
 	ReleaseSwitchBack = "release/switch-back"
+	ReleaseStopA      = "release/stop-a"
+	ReleaseStopB      = "release/stop-b"
 )
 
 // Variables ajoutées aux commandes et aux checks de la section release.
@@ -100,6 +102,15 @@ func (r *Release) rollbackSteps(dir string) []Step {
 		Name: "switch-back", Uses: ReleaseSwitchBack, Run: r.Switch, Workdir: dir,
 		Timeout: defaultStepTimeout, Check: &r.Check, Reversible: true,
 	}}
+}
+
+// downSteps arrête les deux emplacements : un essai interrompu a pu rester
+// dans celui qui n'est pas en production.
+func (r *Release) downSteps(dir string) []Step {
+	step := func(name, uses string) Step {
+		return Step{Name: name, Uses: uses, Run: r.Stop, Workdir: dir, Timeout: defaultStepTimeout, OnFail: OnFailAbort, Reversible: true}
+	}
+	return []Step{step("stop-a", ReleaseStopA), step("stop-b", ReleaseStopB)}
 }
 
 // ReleaseSteps renvoie les seules étapes de release : un rollback manuel ne

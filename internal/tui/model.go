@@ -42,6 +42,7 @@ const (
 	screenPlan
 	screenDeploy
 	screenRollback
+	screenDown
 	screenLogs
 	screenStats
 )
@@ -185,7 +186,7 @@ func Run(opts Options, stdout io.Writer) (wantsUpdate bool, err error) {
 	}
 	for name, r := range m.runs {
 		if !r.done {
-			fmt.Fprintf(stdout, "%s : le déploiement continue sans l'interface. Rouvrez tack pour le suivre.\n", name)
+			fmt.Fprintf(stdout, "%s : la commande continue sans l'interface. Rouvrez tack pour le suivre.\n", name)
 		}
 	}
 	return m.wantsUpdate, nil
@@ -295,6 +296,8 @@ func (m *model) draw() *canvas {
 		m.drawDeploy(c)
 	case m.screen == screenRollback:
 		m.drawRollback(c)
+	case m.screen == screenDown:
+		m.drawDown(c)
 	case m.screen == screenLogs:
 		m.drawLogs(c)
 	case m.screen == screenStats:

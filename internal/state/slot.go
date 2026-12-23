@@ -4,10 +4,10 @@ package state
 // plus ancien, tel que le renvoie Store.List. Elles ne concernent que les
 // projets qui ont une section release.
 
-// installed indique que la version de r a remplacé la précédente. Une
+// Installed indique que la version de r a remplacé la précédente. Une
 // release confirmée compte même si son processus a disparu ensuite :
 // l'ancienne version a pu être arrêtée.
-func (r *Record) installed() bool {
+func (r *Record) Installed() bool {
 	return r.Status == StatusSucceeded || r.Confirmed
 }
 
@@ -20,7 +20,7 @@ func LiveSlot(records []*Record) string {
 			return ""
 		case r.Slot == "":
 			continue
-		case r.installed():
+		case r.Installed():
 			return r.Slot
 		default:
 			return r.PreviousSlot
@@ -43,8 +43,11 @@ func ReleaseTarget(records []*Record) (tag, id string) {
 // peut encore aller vers l'essai.
 func SwitchUncertain(records []*Record) bool {
 	for _, r := range records {
+		if r.Kind == KindDown && r.Status == StatusSucceeded {
+			return false
+		}
 		if r.Slot != "" {
-			return r.Activated && !r.installed() && r.Status != StatusRolledBack
+			return r.Activated && !r.Installed() && r.Status != StatusRolledBack
 		}
 	}
 	return false

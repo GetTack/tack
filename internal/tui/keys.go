@@ -59,6 +59,8 @@ func (m *model) press(msg tea.KeyPressMsg) tea.Cmd {
 		return m.pressDeploy(k)
 	case screenRollback:
 		return m.pressRollback(k)
+	case screenDown:
+		return m.pressDown(k)
 	case screenLogs:
 		return m.pressLogs(k)
 	case screenStats:
@@ -192,6 +194,11 @@ func (m *model) pressAction(k string) tea.Cmd {
 			return nil
 		}
 		return m.show(screenRollback)
+	case "x":
+		if !canStopProject(p) {
+			return nil
+		}
+		return m.show(screenDown)
 	case "l":
 		return m.openLogs(0)
 	}
