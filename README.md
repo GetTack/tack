@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="72" alt="">
+
 # tack
 
 `tack` replaces a series of manual deployment commands with a single one, `tack deploy`.
