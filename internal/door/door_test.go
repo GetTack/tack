@@ -16,7 +16,7 @@ import (
 // openTest ouvre une porte TCP et UDP sur un même port libre.
 func openTest(t *testing.T) (*Door, Config) {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "door")
+	dir, err := os.MkdirTemp("", "door")
 	if err != nil {
 		t.Fatal(err)
 	}
