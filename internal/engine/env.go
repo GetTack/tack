@@ -65,8 +65,12 @@ func builtins(rec *state.Record, kind, tag, previous string) map[string]string {
 	}
 }
 
-// origin vaut ci si $CI est défini, sinon user.
+// origin vaut follow si tack follow a lancé ce déploiement, ci si $CI est
+// défini, sinon user.
 func origin() string {
+	if os.Getenv(state.OriginEnv) == state.OriginFollow {
+		return state.OriginFollow
+	}
 	if os.Getenv("CI") != "" {
 		return state.OriginCI
 	}

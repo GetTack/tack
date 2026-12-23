@@ -328,11 +328,12 @@ release:
 | `tack history [-n N]` | lists the deployments |
 | `tack logs [id]` | log of a deployment (the latest by default) |
 | `tack door` | runs the door of `release.door` (to be run as a service) |
+| `tack follow [--every 1m]` | deploys each new commit of `git.branch` (to be run as a service) |
 | `tack notify test` | sends a test message to each channel |
 | `tack version`, `tack uninstall [--purge]` | |
 | `tack update [--check]` | installs the latest published version, after checking its signature |
 
-Options: `-f/--file`, `--pull`, `--allow-dirty`, `--wait <duration>`, `--no-notify`, `--allow-root`, `-v`, `-y/--yes`, `-n`, `--scan`.
+Options: `-f/--file`, `--pull`, `--allow-dirty`, `--wait <duration>`, `--every <duration>`, `--no-notify`, `--allow-root`, `-v`, `-y/--yes`, `-n`, `--scan`.
 
 `tack` without a command never deploys: in a terminal, it opens the interface; without a terminal (CI, cron), it refuses with code 4.
 
@@ -343,6 +344,41 @@ Options: `-f/--file`, `--pull`, `--allow-dirty`, `--wait <duration>`, `--no-noti
 Deploying always goes through the plan, then a confirmation. The deployment runs separately: quitting the interface or losing the SSH connection does not stop it. `s` looks for projects never deployed in a directory.
 
 The address shown is that of the door, or the ports published by Docker (`compose` section). Otherwise, tack only knows the address of the last check, and shows it as "tested on".
+
+### Following a branch
+
+`tack follow` looks at `git.branch` on `git.remote` every minute (`--every`, 10 s at least) and deploys its latest commit, as `tack deploy --pull` would. It opens no port and needs no CI. If several commits arrive together, only the latest is deployed. On first start, it deploys the current commit if it never was.
+
+- **A commit is only tried once**, whether it succeeds or not. After a failure or a `tack rollback`, tack waits for the next commit. To try the same one again, run `tack deploy`.
+- **It pauses after `tack down` and after a failed rollback**, until someone deploys or rolls back by hand.
+- **It never overwrites local work**: modified files, commits not pushed or a diverged branch stop it from deploying until you fix them.
+- An invalid `tack.yml` is not deployed; the next commit can repair it. If the project name changes, deploy by hand, then restart `tack follow`.
+- Deployments send the usual notifications, and the history shows `(follow)`. Whatever prevents a deployment from starting is only written to the output of `tack follow`.
+
+The account must be able to read the remote without typing a password: use a read-only deploy key. Run it as a service:
+
+```ini
+# /etc/systemd/system/kalendoo-follow.service
+[Unit]
+Description=tack follow of kalendoo
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=deployer
+Group=tack
+ExecStart=/usr/local/bin/tack follow -f /opt/kalendoo/tack.yml
+Restart=always
+RestartSec=10
+# Required: without it, stopping this service also stops a deployment in
+# progress and any process your steps left running.
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target
+```
+
+On macOS and Windows, use the launchd agent or the scheduled task of [the door](docs/blue-green.md#the-door), with `follow` instead of `door`.
 
 ### Stopping a project
 
@@ -361,7 +397,7 @@ The address shown is that of the door, or the ports published by Docker (`compos
 | 1 | `FAILED`: failure without rollback, refused by Git, no previous version |
 | 2 | `ROLLED_BACK`: failure or interruption, then a successful rollback |
 | 3 | `ROLLBACK_FAILED`: **manual action required** |
-| 4 | invalid configuration, missing or unknown command, `tack door` as root |
+| 4 | invalid configuration, missing or unknown command, `tack door` or `tack follow` as root |
 | 5 | lock held by another deployment (`--wait 5m` to wait) |
 | 6 | `ABORTED`: interrupted before the activation |
 | 10 | internal error, for example a history that cannot be written |
@@ -426,7 +462,7 @@ notify:
 
 A failed notification changes neither the status nor the exit code: it becomes a warning. Each channel gets 3 attempts of at most 5 s, and channels are notified in parallel. An unreachable channel adds about twenty seconds at most.
 
-The generic webhook sends a JSON `POST` with the fields `event`, `project`, `deployment_id`, `kind`, `status`, `reason`, `host`, `sha`, `branch`, `triggered_by`, `origin` (`user` or `ci`), `failed_step`, `error`, `warnings`, `rollback{target_id,target_tag}`, `started_at`, `finished_at` and `duration_ms`. It comes with the headers `X-Tack-Event` and `X-Tack-Signature: sha256=<hex HMAC-SHA256 of the body>`. The receiver must compare the signature in constant time; see [SECURITY.md](SECURITY.md).
+The generic webhook sends a JSON `POST` with the fields `event`, `project`, `deployment_id`, `kind`, `status`, `reason`, `host`, `sha`, `branch`, `triggered_by`, `origin` (`user`, `ci` or `follow`), `failed_step`, `error`, `warnings`, `rollback{target_id,target_tag}`, `started_at`, `finished_at` and `duration_ms`. It comes with the headers `X-Tack-Event` and `X-Tack-Signature: sha256=<hex HMAC-SHA256 of the body>`. The receiver must compare the signature in constant time; see [SECURITY.md](SECURITY.md).
 
 ## Continuous integration
 

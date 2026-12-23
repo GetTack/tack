@@ -51,6 +51,11 @@ func Stopped(records []*Record) *Record {
 	return nil
 }
 
+// Attempted indique si le commit sha a déjà été déployé, avec ou sans succès.
+func Attempted(records []*Record, sha string) bool {
+	return slices.ContainsFunc(records, func(r *Record) bool { return r.Kind == KindDeploy && r.SHA == sha })
+}
+
 // RollbackTarget renvoie la cible du rollback automatique d'un déploiement
 // du tag current : la version en production si elle diffère de current,
 // sinon le dernier deploy SUCCEEDED d'un autre tag. Vide s'il n'y en a pas, ou

@@ -1,11 +1,15 @@
 package state
 
-// Origines d'un déploiement. Le compte est établi par le système ; l'origine
-// ci n'est que déclarée par la variable $CI.
+// Origines d'un déploiement. Le compte est établi par le système ; les origines
+// ci et follow ne sont que déclarées, par $CI et $TACK_ORIGIN.
 const (
-	OriginUser = "user"
-	OriginCI   = "ci"
+	OriginUser   = "user"
+	OriginCI     = "ci"
+	OriginFollow = "follow"
 )
+
+// OriginEnv transmet l'origine follow au déploiement que lance tack follow.
+const OriginEnv = "TACK_ORIGIN"
 
 // Author décrit qui a lancé le déploiement. Le @ désigne un compte de la machine. Un
 // membre du groupe tack peut réécrire l'historique, mais pas donner son

@@ -6,11 +6,11 @@ Do not open a public issue. Use GitHub's private reporting, in the **Security** 
 
 ## Threat model
 
-tack runs on the server with the rights of the account that starts it. Apart from `tack door`, it opens no port and keeps no process running between two deployments.
+tack runs on the server with the rights of the account that starts it. Between two deployments, only `tack door` and `tack follow` keep a process running, if you start them. Only `tack door` opens a port.
 
 ### Pushing to the deployed branch means running code on the server
 
-`tack.yml` describes arbitrary shell commands, and tack runs them: that is its purpose, like a CI. Anyone who can change `tack.yml`, a script it calls or a `Dockerfile` on the deployed branch can therefore run code on the server, at the next `tack deploy --pull`.
+`tack.yml` describes arbitrary shell commands, and tack runs them: that is its purpose, like a CI. Anyone who can change `tack.yml`, a script it calls or a `Dockerfile` on the deployed branch can therefore run code on the server, at the next `tack deploy --pull`. With `tack follow`, this happens on its own within a minute of the push, with nobody to confirm.
 
 - Protect the deployed branch: mandatory review, no direct push.
 - Deploy with a dedicated account (for example `deployer`), member of the `tack` group, with no rights beyond what the steps require.
@@ -21,7 +21,7 @@ A member of the `docker` group can start a container that mounts `/` of the serv
 
 ### Root is discouraged
 
-As root, tack warns and waits 5 seconds before deploying, long enough to cancel; `--allow-root` skips the wait. `tack door` refuses root without `--allow-root`. A dedicated account limits the damage of a badly written step.
+As root, tack warns and waits 5 seconds before deploying, long enough to cancel; `--allow-root` skips the wait. `tack door` and `tack follow` refuse root without `--allow-root`. A dedicated account limits the damage of a badly written step.
 
 ### Secrets
 
@@ -39,7 +39,7 @@ A system lock prevents two simultaneous deployments of the same project. On Linu
 
 `tack status` and `tack history` show `@account`: the account, established by the system. `USER=other tack deploy` changes nothing. If a record was rewritten by another account, tack shows `⚠ file written by @account` (not on Windows, where the history belongs to a single account). The limits:
 
-- The `(ci)` mention comes from the `$CI` variable: it is declared, not proven. The account shown next to it remains reliable.
+- The `(ci)` and `(follow)` mentions come from the `$CI` and `$TACK_ORIGIN` variables: they are declared, not proven. The account shown next to it remains reliable.
 - Several people sharing one account, `deployer` for example, cannot be told apart. Give CI its own account.
 - A member of the `tack` group can delete a record, and root can change anything. For lasting evidence, send notifications off the server.
 

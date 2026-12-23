@@ -43,8 +43,8 @@ func countdownAsRoot(ctx context.Context, stdout io.Writer, tick time.Duration) 
 	return true
 }
 
-// refuseRoot refuse sans --allow-root un processus permanent en root : la
-// porte n'en a pas besoin.
+// refuseRoot refuse sans --allow-root un processus permanent en root : ni
+// la porte ni le suivi d'une branche n'en ont besoin.
 func (f *flags) refuseRoot(stdout io.Writer) (code int, refused bool) {
 	if !process.Superuser() || f.allowRoot {
 		return 0, false

@@ -87,7 +87,7 @@ func (s *session) resolveSource(opts DeployOptions) (gitx.Source, int) {
 		}
 		changed, err := gitx.Pull(ctx, s.proj.Dir, s.proj.Git.Remote, s.proj.Git.Branch)
 		if err != nil {
-			return fail(err)
+			return fail(fmt.Errorf("--pull: %w", err))
 		}
 		if changed {
 			before := src.ShortSHA()
