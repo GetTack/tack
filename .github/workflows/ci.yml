@@ -54,7 +54,7 @@ jobs:
           if (-not $refused) { throw 'modified archive accepted' }
 
           & "$directory\tack.exe" uninstall
-          if ($LASTEXITCODE -ne 0 -or (Test-Path "$directory\tack.exe")) { throw 'uninstall failed' }
+          if ($LASTEXITCODE -ne 0 -or (Test-Path "$directory\tack.exe*")) { throw 'uninstall failed' }
 
   lint:
     runs-on: ubuntu-24.04
